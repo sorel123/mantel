@@ -190,6 +190,9 @@ export function registerRoutes(handle: Handle, deps: AppDeps): OpenService {
   handle('pluginChip', async ({ params }) => ({
     chip: await registry.chip(params.id!, params.name!),
   }));
+  handle('pluginPreview', async ({ params, body }) => ({
+    blocks: await registry.preview(params.id!, params.name!, body.config),
+  }));
   handle('pluginAction', async ({ params, body }) =>
     registry.action(params.id!, params.name!, body.args),
   );

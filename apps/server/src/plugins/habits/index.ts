@@ -4,6 +4,8 @@
  * done, and Done restarts the count. Last-done times live in kv.
  */
 import {
+  parseHabit,
+  type Habit,
   type ConfigValue,
   type IntegrationConfig,
   type PluginActionResponse,
@@ -14,67 +16,11 @@ import { addDays, startOfDay } from '@mantel/shared';
 import { kvGet, kvSet } from '../../db/index.js';
 import { HttpError } from '../../errors.js';
 import type { ProviderContext } from '../../providers/types.js';
-import { cap, dayDiff, dayWord, entries, joinAnd, plural, type PackDeps } from '../pack/util.js';
+import { dayDiff, dayWord, entries, joinAnd, plural, type PackDeps } from '../pack/util.js';
 import type { Plugin, PluginStatusFields } from '../types.js';
 import { manifest } from './manifest.js';
 
-export interface Habit {
-  key: string;
-  name: string;
-  every: number;
-  person: string | null;
-}
-
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-const WORDS: Record<string, number> = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  ten: 10,
-  other: 2,
-};
-
-/** "Water the plants every 5 days", "Vitamins daily for Jay", "Filter every 3 months", "Bins weekly". */
-export function parseHabit(text: string): Habit | null {
-  let rest = text.trim();
-  let person: string | null = null;
-  const forM = /\s+for\s+([A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*)?)\s*$/.exec(rest);
-  if (forM) {
-    person = forM[1]!;
-    rest = rest.slice(0, forM.index);
-  }
-  const pats: Array<[RegExp, (m: RegExpExecArray) => number]> = [
-    [/\s+(?:every\s+day|daily)$/i, () => 1],
-    [/\s+(?:every\s+week|weekly)$/i, () => 7],
-    [/\s+(?:every\s+month|monthly)$/i, () => 30],
-    [/\s+every\s+(\d+|[a-z]+)\s+days?$/i, (m) => Number(m[1]) || WORDS[m[1]!.toLowerCase()] || NaN],
-    [
-      /\s+every\s+(\d+|[a-z]+)\s+weeks?$/i,
-      (m) => 7 * (Number(m[1]) || WORDS[m[1]!.toLowerCase()] || NaN),
-    ],
-    [
-      /\s+every\s+(\d+|[a-z]+)\s+months?$/i,
-      (m) => 30 * (Number(m[1]) || WORDS[m[1]!.toLowerCase()] || NaN),
-    ],
-  ];
-  for (const [re, f] of pats) {
-    const m = re.exec(rest);
-    if (!m) continue;
-    const every = f(m);
-    const name = cap(rest.slice(0, m.index).trim());
-    if (!name || !Number.isFinite(every) || every < 1) return null;
-    return { key: slug(`${name} ${person ?? ''}`), name, every, person };
-  }
-  return null;
-}
+export { parseHabit, type Habit };
 
 export interface Done {
   at: string;
@@ -153,10 +99,8 @@ export function habitsPlugin(deps: PackDeps = {}): Plugin {
   let config: IntegrationConfig = {};
   const now = () => ctx?.now() ?? new Date();
   const KV = 'plugin.habits';
-  const list = () =>
-    entries(!config.habits && deps.mock ? MOCK_HABITS : config.habits).flatMap(
-      (t) => parseHabit(t) ?? [],
-    );
+  const list = (c = config) =>
+    entries(!c.habits && deps.mock ? MOCK_HABITS : c.habits).flatMap((t) => parseHabit(t) ?? []);
   let memory: Record<string, Done> = {};
   const done = (): Record<string, Done> => {
     const stored = ctx ? kvGet<Record<string, Done>>(ctx.db, KV) : memory;
@@ -215,6 +159,9 @@ export function habitsPlugin(deps: PackDeps = {}): Plugin {
         lastOkAt: null,
         lastError: null,
       };
+    },
+    preview(c, name) {
+      return name === 'card' ? habitsCard(list(c), done(), now()) : undefined;
     },
     blocks(name) {
       if (name === 'card') return habitsCard(list(), done(), now());
