@@ -212,6 +212,9 @@ export function toEntity(
   if (kind === 'climate' && attrs.unit_of_measurement === undefined)
     attrs.unit_of_measurement = temperatureUnit;
   if (kind === 'camera' && str(s?.attributes.brand)) attrs.brand = s?.attributes.brand;
+  // Ring's stills and MJPEG stream replay its last recorded clip, not the live picture; only
+  // WebRTC is live. Its cameras carry `last_video_id`, so the display can say so.
+  if (kind === 'camera' && s && 'last_video_id' in s.attributes) attrs.recording_stills = true;
   if (allowed.ref.read_only) attrs.read_only = true;
   Object.assign(attrs, allowed.extra);
   // A scene's state is when it last ran, which is what "last changed" means on the display.
@@ -477,6 +480,7 @@ export function realHome(
     cameraSnapshot: async (id) => live().cameraSnapshot(id),
     cameraStream: async (id, signal) => live().cameraStream(id, signal),
     webrtcOffer: async (id, offer) => live().webrtcOffer(id, offer),
+    webrtcConfig: async (id) => live().webrtcConfig(id),
     webrtcCandidate: async (id, s, c) => live().webrtcCandidate(id, s, c),
     webrtcCandidates: async (id, s) => live().webrtcCandidates(id, s),
     webrtcClose: async (id, s) => live().webrtcClose(id, s),
@@ -705,6 +709,11 @@ export function createHomeProvider(
       if (!cameraAllowed(id)) throw new HttpError('not_found', `camera ${id} not found`);
       ensureReady();
       return webrtc.offer(id, offer);
+    },
+    async webrtcConfig(id) {
+      if (!cameraAllowed(id)) throw new HttpError('not_found', `camera ${id} not found`);
+      ensureReady();
+      return webrtc.config(id);
     },
     async webrtcCandidate(id, session, candidate) {
       if (!cameraAllowed(id)) throw new HttpError('not_found', `camera ${id} not found`);

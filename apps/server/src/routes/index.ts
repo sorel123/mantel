@@ -392,6 +392,7 @@ export function registerRoutes(handle: Handle, deps: AppDeps): OpenService {
   handle('cameraWebrtcOffer', async ({ params, body }) =>
     providers.home.webrtcOffer(params.id ?? '', body.offer),
   );
+  handle('cameraWebrtcConfig', async ({ params }) => providers.home.webrtcConfig(params.id ?? ''));
   handle('cameraWebrtcCandidate', async ({ params, body }) => {
     await providers.home.webrtcCandidate(params.id ?? '', params.session ?? '', body.candidate);
     return { ok: true as const };

@@ -126,6 +126,7 @@ export function routeFixtures(now = new Date()): {
       candidates: [],
       expiresAt: new Date(now.getTime() + 120_000).toISOString(),
     },
+    cameraWebrtcConfig: { iceServers: [] },
     cameraWebrtcCandidate: { ok: true },
     cameraWebrtcCandidates: { candidates: [], closed: false },
     cameraWebrtcClose: { ok: true },

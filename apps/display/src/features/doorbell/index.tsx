@@ -2,11 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBootstrap } from '../../lib/bootstrap';
 import { useServerEvent } from '../../lib/events';
 import './doorbell.css';
-import { closeLive, extendLive, openLive, useLiveView, type LiveView } from './store';
+import { captureFrame, liveFrame, rememberFrame, useLiveFrames } from './frames';
+import {
+  closeLive,
+  extendLive,
+  liveConnecting,
+  liveReady,
+  openLive,
+  showsRecording,
+  useLiveView,
+  type LiveView,
+} from './store';
 import { cameraUrl } from './urls';
-import { WEBRTC_DEADLINE_MS, playWebRtc, webRtcAvailable } from './webrtc';
+import { playWebRtc, webRtcAvailable, webRtcDeadline } from './webrtc';
 
-export { openLive, closeLive, rememberCameraNames } from './store';
+export { openLive, closeLive, rememberCameraNames, showsRecording } from './store';
+export { liveFrame, useLiveFrames } from './frames';
 export { cameraUrl, withDeviceKey } from './urls';
 
 /** Milliseconds of a motion token (`--std`), so exits wait for their transition. */
@@ -58,9 +69,9 @@ export function DoorbellLayer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live]);
 
-  // Close when the time runs out.
+  // Close when the time runs out (not while it is still connecting).
   useEffect(() => {
-    if (!live) return;
+    if (!live || live.connecting) return;
     const t = setTimeout(closeLive, Math.max(0, live.until - Date.now()));
     return () => clearTimeout(t);
   }, [live]);
@@ -71,18 +82,34 @@ export function DoorbellLayer() {
 }
 
 /**
- * How the picture arrives: WebRTC first (full motion, through the server), the MJPEG stream if
- * that fails within three seconds, and refreshing stills if the stream fails too.
+ * How the picture arrives: WebRTC first (full motion, through the server). Most cameras fall
+ * back to their MJPEG stream and then refreshing stills. Ring has no live MJPEG or still (both
+ * replay its last recording), so for Ring the view keeps trying WebRTC longer, then says it
+ * could not connect instead of passing a recording off as live.
  */
-type Mode = 'connecting' | 'video' | 'mjpeg' | 'still';
+type Mode = 'connecting' | 'video' | 'mjpeg' | 'still' | 'failed';
+
+/** Wait this long before the one retry, so HA can finish closing the session before. */
+const RETRY_DELAY_MS = 1000;
+
+function clock(at: number): string {
+  return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
 
 function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
+  const recording = showsRecording(view.cameraId);
   const [now, setNow] = useState(() => Date.now());
-  const [mode, setMode] = useState<Mode>(() => (webRtcAvailable() ? 'connecting' : 'mjpeg'));
+  const [mode, setMode] = useState<Mode>(() =>
+    webRtcAvailable() ? 'connecting' : recording ? 'failed' : 'mjpeg',
+  );
+  const [attempt, setAttempt] = useState(0);
   const [muted, setMuted] = useState(true);
   const [tick, setTick] = useState(0);
-  const total = useRef(view.until - Date.now());
+  const [why, setWhy] = useState<string | null>(null);
+  const total = useRef(view.seconds * 1000);
   const video = useRef<HTMLVideoElement>(null);
+  useLiveFrames();
+  const frame = liveFrame(view.cameraId);
 
   useEffect(() => {
     total.current = Math.max(1000, view.until - Date.now());
@@ -90,54 +117,98 @@ function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
     return () => clearInterval(t);
   }, [view.until]);
 
+  // Start the countdown once there is something to watch (or nothing more to wait for).
+  useEffect(() => {
+    if (mode === 'connecting') liveConnecting(view.seq);
+    else liveReady(view.seq);
+  }, [mode, view.seq]);
+
   // WebRTC for this camera; one session, ended when the view closes or changes camera.
   useEffect(() => {
     const el = video.current;
     if (!el || !webRtcAvailable() || leaving) return;
     setMode('connecting');
+    setWhy(null);
     setMuted(true);
     const ctl = new AbortController();
     let stop: (() => void) | null = null;
-    const fallback = () => !ctl.signal.aborted && setMode((m) => (m === 'still' ? m : 'mjpeg'));
+    let retried = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let grab: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = (err?: unknown) => {
+      if (ctl.signal.aborted && err !== 'deadline') return;
+      // Home Assistant's own reason helps ("camera offline"); a browser's SDP error does not.
+      const msg = err instanceof Error ? err.message : err ? String(err) : '';
+      if (/Home Assistant/.test(msg)) setWhy(msg.replace(/^.*?Home Assistant:\s*/, ''));
+      setMode((m) => (m === 'still' || m === 'failed' ? m : recording ? 'failed' : 'mjpeg'));
+    };
     const deadline = setTimeout(() => {
       ctl.abort();
-      setMode((m) => (m === 'connecting' ? 'mjpeg' : m));
-    }, WEBRTC_DEADLINE_MS);
-    playWebRtc(view.cameraId, el, ctl.signal, fallback)
-      .then((s) => {
-        clearTimeout(deadline);
-        if (ctl.signal.aborted) return s();
-        stop = s;
-        setMode('video');
-      })
-      .catch(() => {
-        clearTimeout(deadline);
-        fallback();
-      });
+      setMode((m) => (m === 'connecting' ? (recording ? 'failed' : 'mjpeg') : m));
+    }, webRtcDeadline(recording));
+    const start = () =>
+      playWebRtc(view.cameraId, el, ctl.signal, () => giveUp())
+        .then((s) => {
+          clearTimeout(deadline);
+          if (ctl.signal.aborted) return s();
+          stop = s;
+          setMode('video');
+          // Keep a fresh picture for the Home tiles (Ring's own still is a recording).
+          grab = setTimeout(() => {
+            const url = captureFrame(el);
+            if (url) rememberFrame(view.cameraId, { url, at: Date.now() });
+          }, 1500);
+        })
+        .catch((err: unknown) => {
+          if (ctl.signal.aborted) return;
+          // Often temporary (HA still closing the last session): try once more, as HA does.
+          if (!retried) {
+            retried = true;
+            retryTimer = setTimeout(() => void start(), RETRY_DELAY_MS);
+            return;
+          }
+          clearTimeout(deadline);
+          giveUp(err);
+        });
+    void start();
     return () => {
       clearTimeout(deadline);
+      clearTimeout(retryTimer);
+      clearTimeout(grab);
       ctl.abort();
       stop?.();
     };
-  }, [view.cameraId, view.seq, leaving]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.cameraId, view.seq, leaving, attempt]);
 
-  // Some cameras have no MJPEG stream; refresh stills instead.
+  // Some cameras have no MJPEG stream; refresh stills instead. Ring's stills never change.
   useEffect(() => {
-    if (mode !== 'still' && mode !== 'connecting') return;
+    if (recording || (mode !== 'still' && mode !== 'connecting')) return;
     const t = setInterval(() => setTick((n) => n + 1), 2000);
     return () => clearInterval(t);
-  }, [mode]);
+  }, [mode, recording]);
 
   const left = Math.max(0, Math.ceil((view.until - now) / 1000));
-  const frac = Math.max(0, Math.min(1, (view.until - now) / total.current));
+  const frac = view.connecting ? 1 : Math.max(0, Math.min(1, (view.until - now) / total.current));
   // Dropping `src` while leaving ends the MJPEG request; browsers can keep it open otherwise.
   const src =
     leaving || mode === 'video'
       ? undefined
       : mode === 'mjpeg'
         ? cameraUrl(view.cameraId, 'stream', view.seq)
-        : cameraUrl(view.cameraId, 'snapshot', tick);
+        : recording && frame
+          ? frame.url
+          : cameraUrl(view.cameraId, 'snapshot', recording ? view.seq : tick);
   const doorbell = view.reason === 'doorbell';
+  const badge =
+    mode === 'connecting'
+      ? 'Connecting'
+      : mode === 'failed'
+        ? frame && recording
+          ? `Seen at ${clock(frame.at)}`
+          : 'Last recording'
+        : 'Live';
+  const lastRecordingCam = /_last_recording$/.test(view.cameraId);
 
   return (
     <div className={`doorbell${leaving ? ' leaving' : ''}`}>
@@ -155,11 +226,13 @@ function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
               {doorbell ? `Someone's at the ${view.name.toLowerCase()}` : view.name}
             </h2>
           </div>
-          <span className="doorbell-left tnum" aria-label={`${left} seconds left`}>
-            {left}s
-          </span>
+          {!view.connecting && (
+            <span className="doorbell-left tnum" aria-label={`${left} seconds left`}>
+              {left}s
+            </span>
+          )}
         </div>
-        <div className={`doorbell-video ${mode}`}>
+        <div className={`doorbell-video ${mode}${recording ? ' recording' : ''}`}>
           {mode !== 'video' && (
             <img
               key={`${view.cameraId}-${mode === 'mjpeg' ? 'live' : 'still'}`}
@@ -178,10 +251,28 @@ function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
             aria-label={mode === 'video' ? `${view.name} camera` : undefined}
             aria-hidden={mode === 'video' ? undefined : true}
           />
-          <span className="doorbell-live">
-            <i />
-            {mode === 'connecting' ? 'Connecting' : 'Live'}
+          <span className={`doorbell-live${mode === 'failed' ? ' old' : ''}`}>
+            {mode !== 'failed' && <i />}
+            {badge}
           </span>
+          {mode === 'connecting' && recording && (
+            <div className="doorbell-note" role="status">
+              Waking the camera. Ring can take a few seconds.
+            </div>
+          )}
+          {mode === 'failed' && (
+            <div className="doorbell-note failed" role="status">
+              <strong>Live video didn't connect.</strong>
+              <span>
+                {lastRecordingCam
+                  ? 'This is the "Last recording" camera. Choose the "Live view" one in Settings, Home Assistant.'
+                  : recording
+                    ? 'The picture is the last thing the camera recorded, not now.'
+                    : 'Showing the latest still instead.'}
+              </span>
+              {why && <span className="doorbell-why">{why}</span>}
+            </div>
+          )}
         </div>
         <div className="doorbell-bar" aria-hidden="true">
           <i style={{ transform: `scaleX(${frac})` }} />
@@ -204,9 +295,21 @@ function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
               {muted ? 'Sound on' : 'Mute'}
             </button>
           )}
-          <button className="go" onClick={() => extendLive(30)}>
-            Keep watching
-          </button>
+          {mode === 'failed' && webRtcAvailable() ? (
+            <button
+              className="go"
+              onClick={() => {
+                extendLive(30);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Try again
+            </button>
+          ) : (
+            <button className="go" onClick={() => extendLive(30)}>
+              Keep watching
+            </button>
+          )}
         </div>
       </div>
     </div>

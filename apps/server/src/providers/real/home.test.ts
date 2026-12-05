@@ -409,6 +409,15 @@ describe('Home Assistant provider against a fake HA', () => {
     });
   });
 
+  it("passes on Home Assistant's ICE servers for a camera", async () => {
+    expect(await home.webrtcConfig('camera.front_door')).toEqual({
+      iceServers: [{ urls: ['stun:stun.home-assistant.io:3478'] }],
+    });
+    await expect(home.webrtcConfig('camera.not_allowed')).rejects.toMatchObject({
+      code: 'not_found',
+    });
+  });
+
   it('keeps one live session at a time', async () => {
     const first = await home.webrtcOffer('camera.front_door', 'v=0');
     const second = await home.webrtcOffer('camera.front_door', 'v=0');

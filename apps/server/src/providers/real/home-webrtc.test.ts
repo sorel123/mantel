@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebRtcSessions, toCandidate, type WebRtcClient } from './home-webrtc.js';
+import { WebRtcSessions, toCandidate, toIceServers, type WebRtcClient } from './home-webrtc.js';
 
 /** A client whose offer subscription we drive by hand. */
 function fakeClient() {
@@ -27,6 +27,28 @@ describe('WebRTC sessions', () => {
     });
     expect(toCandidate({})).toBeNull();
     expect(toCandidate('')).toBeNull();
+  });
+
+  it('keeps only ICE servers a browser will take', () => {
+    expect(
+      toIceServers([
+        { urls: 'stun:a' },
+        { urls: ['turn:b'], username: 'u', credential: 'p' },
+        { urls: [] },
+        { nope: 1 },
+        null,
+      ]),
+    ).toEqual([{ urls: 'stun:a' }, { urls: ['turn:b'], username: 'u', credential: 'p' }]);
+    expect(toIceServers(undefined)).toEqual([]);
+  });
+
+  it('falls back to browser defaults when HA has no client config', async () => {
+    const f = fakeClient();
+    f.client.request = vi.fn(async () => {
+      throw new Error('unknown_command');
+    }) as WebRtcClient['request'];
+    const sessions = new WebRtcSessions(f.client, { maxSeconds: 10 });
+    expect(await sessions.config('camera.door')).toEqual({ iceServers: [] });
   });
 
   it('ends a session after the stream cap', async () => {

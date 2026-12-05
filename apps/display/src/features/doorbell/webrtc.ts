@@ -1,13 +1,21 @@
 /**
  * Full-motion live view over WebRTC. The offer, answer and ICE candidates go through the
- * Mantel server (which talks to Home Assistant), never straight to HA. The caller gives up
- * after `WEBRTC_DEADLINE_MS` and falls back to the MJPEG stream and stills.
+ * Mantel server (which talks to Home Assistant), never straight to HA. It sets the connection
+ * up the way Home Assistant's own player does: HA's ICE servers, its data channel when it
+ * names one, audio before video. The caller gives up after `webRtcDeadline()` and falls back.
  */
-import type { WebRtcCandidate } from '@mantel/shared';
+import type { WebRtcCandidate, WebRtcConfigResponse } from '@mantel/shared';
 import { api } from '../../lib/api';
 
-/** How long WebRTC gets to show a picture before the live view falls back. */
-export const WEBRTC_DEADLINE_MS = 3000;
+/**
+ * How long WebRTC gets to show a picture before the live view falls back. Ring wakes the
+ * camera through its cloud first, which often takes 5 to 15 seconds, and has nothing live to
+ * fall back to, so it gets as long as HA's own player gives it. Cameras behind go2rtc answer
+ * in a second or two and have a real MJPEG stream behind them.
+ */
+export function webRtcDeadline(recording: boolean): number {
+  return recording ? 25_000 : 8_000;
+}
 const GATHER_MS = 800;
 const POLL_MS = 400;
 
@@ -28,9 +36,17 @@ function gathered(pc: RTCPeerConnection, ms: number): Promise<void> {
   });
 }
 
+/** A candidate with neither `sdpMid` nor `sdpMLineIndex` gets `sdpMid: "0"`, as HA's player does. */
+export function remoteCandidate(c: WebRtcCandidate): RTCIceCandidateInit {
+  if (c.sdpMid || (c.sdpMLineIndex !== null && c.sdpMLineIndex !== undefined)) return c;
+  return { candidate: c.candidate, sdpMid: '0' };
+}
+
 const addAll = async (pc: RTCPeerConnection, list: WebRtcCandidate[]) => {
-  for (const c of list) await pc.addIceCandidate(c).catch(() => {});
+  for (const c of list) await pc.addIceCandidate(remoteCandidate(c)).catch(() => {});
 };
+
+const NO_CONFIG: WebRtcConfigResponse = { iceServers: [] };
 
 /**
  * Start a session for `cameraId` and play it in `video`. Resolves with a stop function once
@@ -44,7 +60,13 @@ export async function playWebRtc(
   onEnd: () => void,
 ): Promise<() => void> {
   if (!webRtcAvailable()) throw new Error('WebRTC is not available in this browser');
-  const pc = new RTCPeerConnection();
+  const config = await api
+    .call('cameraWebrtcConfig', { params: { id: cameraId } })
+    .catch(() => NO_CONFIG);
+  if (signal.aborted) throw new Error('cancelled');
+  const pc = new RTCPeerConnection(
+    config.iceServers.length ? { iceServers: config.iceServers } : undefined,
+  );
   let session: string | null = null;
   let stopped = false;
   const stop = () => {
@@ -60,8 +82,11 @@ export async function playWebRtc(
   const aborted = () => stop();
   signal.addEventListener('abort', aborted, { once: true });
   try {
-    pc.addTransceiver('video', { direction: 'recvonly' });
+    // Some cameras (Nest) only stream when the offer carries HA's data channel.
+    if (config.dataChannel) pc.createDataChannel(config.dataChannel);
+    // Audio first, then video: the order Home Assistant's player offers them in.
     pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.addTransceiver('video', { direction: 'recvonly' });
     const stream = new MediaStream();
     pc.ontrack = (ev) => {
       stream.addTrack(ev.track);

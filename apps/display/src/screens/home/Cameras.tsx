@@ -1,6 +1,13 @@
 import type { HomeEntity } from '@mantel/shared';
 import { useEffect, useState, type ReactNode } from 'react';
-import { cameraUrl, openLive, rememberCameraNames } from '../../features/doorbell';
+import {
+  cameraUrl,
+  liveFrame,
+  openLive,
+  rememberCameraNames,
+  showsRecording,
+  useLiveFrames,
+} from '../../features/doorbell';
 import { Icon } from './icons';
 
 /** Stills refresh this often while the Home screen is up. */
@@ -33,6 +40,7 @@ export function CamerasCard({
   tools?: (cam: HomeEntity, index: number) => ReactNode;
 }) {
   const tick = useTick();
+  useLiveFrames();
   useEffect(() => {
     rememberCameraNames(cameras);
   }, [cameras]);
@@ -75,9 +83,21 @@ function Tile({
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [tick]);
   const off = cam.state === 'unavailable';
+  // Ring's still is its last recording, so prefer the last live frame seen here, and say which.
+  const recording = cam.attrs.recording_stills === true || showsRecording(cam.id);
+  const frame = recording ? liveFrame(cam.id) : undefined;
+  const src = frame?.url ?? cameraUrl(cam.id, 'snapshot', tick);
+  const age = !recording
+    ? null
+    : frame
+      ? new Date(frame.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      : 'Last recording';
   const picture =
     !failed && !off ? (
-      <img src={cameraUrl(cam.id, 'snapshot', tick)} alt="" onError={() => setFailed(true)} />
+      <>
+        <img src={src} alt="" onError={() => setFailed(true)} />
+        {age && <span className="hm-cam-age">{age}</span>}
+      </>
     ) : (
       <span className="hm-cam-empty">
         <Icon name="camera" />
