@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OverlayProvider } from '../../app/overlay';
 import { BootstrapProvider, useBootstrapState } from '../../lib/bootstrap';
 import { MonthScreen, gridStart } from '../month';
-import { countdownLabel, eventsOn, formatTime, relativeDay, resetCalendarCache } from './calendar';
+import {
+  colourByPerson,
+  countdownLabel,
+  eventsOn,
+  formatTime,
+  relativeDay,
+  resetCalendarCache,
+} from './calendar';
 import { TodayScreen } from './index';
 
 const NOW = atHour(new Date(2026, 9, 30), 10.25);
@@ -108,6 +115,20 @@ describe('formatting', () => {
     expect(gridStart(new Date(2026, 9, 1)).toDateString()).toBe(
       new Date(2026, 8, 27).toDateString(),
     );
+  });
+});
+
+describe('colourByPerson', () => {
+  it("gives an event for one person that person's colour and leaves shared events alone", () => {
+    const people = fixtures.bootstrap.people;
+    const [a, b] = people;
+    const base = fixtures.calendar.events[0]!;
+    const solo = { ...base, id: 'solo', personIds: [b!.id], color: '#000000' };
+    const shared = { ...base, id: 'shared', personIds: [a!.id, b!.id], color: '#000000' };
+    const nobody = { ...base, id: 'nobody', personIds: [], color: '#000000' };
+    const out = colourByPerson([solo, shared, nobody], people);
+    expect(out.map((e) => e.color)).toEqual([b!.color, '#000000', '#000000']);
+    expect(out[1]).toBe(shared);
   });
 });
 

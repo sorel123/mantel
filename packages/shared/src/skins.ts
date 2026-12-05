@@ -167,6 +167,13 @@ export const CUSTOM_SKIN_ID = 'custom';
  * The appearance settings. `skin` names a built-in skin or `custom`, in which case `custom`
  * holds the skin itself. `accent` and `displayFont` override the skin's own.
  */
+/**
+ * Where an event's colour comes from: its calendar's colour, or (`person`) the colour of the one
+ * person it is for, the way Skylight colours a family's events. Shared events keep their calendar's.
+ */
+export const EventColour = z.enum(['calendar', 'person']);
+export type EventColour = z.infer<typeof EventColour>;
+
 export const Appearance = z.object({
   skin: z.string().default('mantel'),
   accent: Color.optional(),
@@ -174,6 +181,8 @@ export const Appearance = z.object({
   textSize: TextSize.default('default'),
   followSeason: z.boolean().default(false),
   custom: Skin.optional(),
+  /** Unset means `calendar`. */
+  eventColour: EventColour.optional(),
 });
 export type Appearance = z.infer<typeof Appearance>;
 
