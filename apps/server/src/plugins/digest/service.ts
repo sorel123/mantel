@@ -47,7 +47,10 @@ export interface DigestServiceOptions {
     ): Promise<{ meals: Array<{ date: string; slot: string; title: string }> }>;
   };
   push: Pick<PushService, 'notify' | 'phonesOf' | 'recordMock'>;
-  registry: Pick<PluginRegistry, 'manifests' | 'blocks' | 'resolve'> | null;
+  registry:
+    | (Pick<PluginRegistry, 'manifests' | 'blocks' | 'resolve'> &
+        Partial<Pick<PluginRegistry, 'notices'>>)
+    | null;
   mock: boolean;
   fetch?: typeof fetch;
   /**
@@ -88,7 +91,15 @@ export class DigestService {
     const person = personId ? (s.people.find((p) => p.id === personId) ?? null) : null;
     const include = person
       ? digestPerson(s.digest, person.id).include
-      : { events: true, chores: true, dinner: true, weather: true, birthdays: true, alerts: true };
+      : {
+          events: true,
+          chores: true,
+          dinner: true,
+          weather: true,
+          birthdays: true,
+          alerts: true,
+          notices: true,
+        };
     const date = digestDate(now, tz, kind);
     const { from, to } = dayBounds(date, tz);
     const quiet = <T>(p: Promise<T>, fallback: T): Promise<T> =>
@@ -124,6 +135,10 @@ export class DigestService {
           )
         : [];
     const alerts = include.alerts ? await this.pluginAlerts() : [];
+    const notices =
+      include.notices && this.o.registry?.notices
+        ? await quiet(this.o.registry.notices(personId), [])
+        : [];
 
     const digest = assembleDigest({
       now,
@@ -138,6 +153,7 @@ export class DigestService {
       meals: meals as never,
       weather,
       alerts,
+      notices,
     });
     const summary = s.digest?.aiSummary ? await this.summary(digest) : undefined;
     return summary ? { ...digest, summary } : digest;

@@ -238,6 +238,7 @@ describe('settings-first server (real mode, fresh data dir)', () => {
         'sky',
         'feeds',
         'custom',
+        'headsup',
         'reminders',
         'todoist',
         'ha-todo',

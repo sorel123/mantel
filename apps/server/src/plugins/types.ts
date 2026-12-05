@@ -6,6 +6,7 @@
 import type {
   AuthorizeUrlResponse,
   ConfigValue,
+  DigestNoticeInput,
   IntegrationConfig,
   IntegrationId,
   PluginActionResponse,
@@ -52,6 +53,11 @@ export interface Plugin extends PluginRuntime<ProviderContext> {
   chip?(name: string): Chip | Promise<Chip>;
   /** A button was pressed on a card, sheet or banner. Throw an HttpError for a bad request. */
   action?(name: string, args: Record<string, ConfigValue>): Promise<PluginActionResponse>;
+  /**
+   * Lines for a person's morning digest (Family heads-up: things from email that are not on the
+   * calendar). `personId` null is the household.
+   */
+  digest?(personId: string | null): DigestNoticeInput[] | Promise<DigestNoticeInput[]>;
 }
 
 type Blocks = PluginBlocksInput | null | undefined;

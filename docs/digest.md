@@ -9,7 +9,8 @@ family what changed while they were away. Set it up in **Settings, Digest and re
 Each person gets one notification at the time they choose (7:00 on weekdays and 8:00 at weekends by
 default): today's events with leave-by times, their chores and routines (a missed chore that rolls
 over says "since Tuesday"), tonight's dinner, the weather in one line with any warning, birthdays,
-and reminders from plugins such as trash day. Tapping it opens the digest page in the phone app
+reminders from plugins such as trash day, and (with Family heads-up) the dates and to-dos from
+family email that are not on the calendar yet, for that person or the whole family. Tapping it opens the digest page in the phone app
 (`/app#digest`); the sun button at the top of the phone app opens it any time. An evening "tomorrow"
 preview can be turned on per person. With the Claude key from Weather quips, an optional friendly
 first line sums up the day (off by default).

@@ -66,6 +66,7 @@ const PACK = [
   'sky',
   'feeds',
   'custom',
+  'headsup',
 ];
 
 /** The left nav, in groups. Ids double as URL hashes (`/settings#calendars`). */

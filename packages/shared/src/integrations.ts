@@ -54,6 +54,7 @@ export const IntegrationId = z.enum([
   'sky',
   'feeds',
   'custom',
+  'headsup',
   'reminders',
   'todoist',
   'ha-todo',

@@ -5,6 +5,7 @@
  */
 import type {
   ConfigValue,
+  DigestNotice,
   IntegrationConfig,
   IntegrationId,
   IntegrationPatch,
@@ -18,6 +19,7 @@ import type {
   ValueSource,
 } from '@mantel/shared';
 import {
+  DigestNotice as DigestNoticeSchema,
   IntegrationId as IntegrationIdSchema,
   PluginBlocks as PluginBlocksSchema,
   PluginChip as PluginChipSchema,
@@ -390,6 +392,20 @@ export class PluginRegistry {
     }
     const out = await plugin.preview(config, name);
     return out ? PluginBlocksSchema.parse(out) : null;
+  }
+
+  /** Digest lines from every plugin that is on (Family heads-up), validated. */
+  async notices(personId: string | null): Promise<DigestNotice[]> {
+    const out: DigestNotice[] = [];
+    for (const plugin of this.plugins.values()) {
+      if (!plugin.digest || !this.enabled(plugin.manifest.id)) continue;
+      try {
+        for (const n of await plugin.digest(personId)) out.push(DigestNoticeSchema.parse(n));
+      } catch (err) {
+        log.warn('plugins: digest lines failed', { id: plugin.manifest.id, err: String(err) });
+      }
+    }
+    return out;
   }
 
   /** Choices for a setup row; an empty list when the plugin offers none. */
