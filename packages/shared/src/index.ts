@@ -6,6 +6,7 @@ export * from './time.js';
 export * from './schedule.js';
 export * from './integrations.js';
 export * from './plugins.js';
+export * from './plugin-setup.js';
 export * from './home-setup.js';
 export * from './layout.js';
 export * from './skins.js';

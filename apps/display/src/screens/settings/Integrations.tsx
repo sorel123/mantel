@@ -1,6 +1,12 @@
-import type { IntegrationStatus, PluginManifest, SetupField } from '@mantel/shared';
+import type {
+  IntegrationConfig,
+  IntegrationStatus,
+  PluginManifest,
+  SetupField,
+} from '@mantel/shared';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../../lib/api';
+import { RowsInput } from './plugins/RowsInput';
 import { errorText, googleAuthorizeUrl, googleDisconnect, googleFinish } from './client';
 import {
   CopyRow,
@@ -104,6 +110,7 @@ export function IntegrationCard({
   advanced = false,
   open: initiallyOpen,
   extra,
+  onDraft,
 }: {
   manifest: PluginManifest;
   status: IntegrationStatus | undefined;
@@ -114,6 +121,8 @@ export function IntegrationCard({
   open?: boolean;
   /** Anything the caller wants under the fields (the calendar picker, C's room picker). */
   extra?: ReactNode;
+  /** The values as typed (saved ones under them), or null when nothing differs from what is saved. */
+  onDraft?: (config: IntegrationConfig | null) => void;
 }) {
   const allFields = manifest.fields.filter((f) => f.advanced === advanced);
   const state = status?.state ?? 'not_set_up';
@@ -161,8 +170,12 @@ export function IntegrationCard({
     [config, secrets, editable, status],
   );
   const missing = editable.filter((f) => f.required && !hasValue(f));
+  // Row editors report a half-filled row or an entry they cannot read.
+  const [rowIssues, setRowIssues] = useState<Record<string, string | null>>({});
   const problems = new Map(
-    editable.map((f) => [f.key, problemWith(f, valueOf(f))] as const).filter(([, p]) => p !== null),
+    editable
+      .map((f) => [f.key, rowIssues[f.key] ?? problemWith(f, valueOf(f))] as const)
+      .filter(([, p]) => p !== null),
   );
 
   const patch = () => {
@@ -181,6 +194,20 @@ export function IntegrationCard({
       ...(Object.keys(patchSecrets).length ? { secrets: patchSecrets } : {}),
     };
   };
+
+  // Tell the caller what the form holds now, for a live preview of the card.
+  const draftKey = dirty ? JSON.stringify(patch().config ?? {}) : '';
+  useEffect(() => {
+    if (!onDraft) return;
+    if (!draftKey) return onDraft(null);
+    const merged: IntegrationConfig = { ...(status?.config ?? {}) };
+    for (const [k, v] of Object.entries(JSON.parse(draftKey) as IntegrationConfig)) {
+      if (v === null) delete merged[k];
+      else merged[k] = v;
+    }
+    onDraft(merged);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey, onDraft]);
 
   const save = async () => {
     setBusy('save');
@@ -329,6 +356,9 @@ export function IntegrationCard({
                   isSet={Boolean(status?.hasSecrets.includes(f.key))}
                   source={status?.sources[f.key]}
                   problem={problems.get(f.key) ?? null}
+                  onIssue={(issue) =>
+                    setRowIssues((m) => (m[f.key] === issue ? m : { ...m, [f.key]: issue }))
+                  }
                   onChange={(v) => {
                     setOutcome(null);
                     if (isSecret(f)) setSecrets((s) => ({ ...s, [f.key]: v }));
@@ -399,6 +429,7 @@ function FieldInput({
   source,
   problem,
   onChange,
+  onIssue,
   onPasteText,
 }: {
   field: SetupField;
@@ -407,6 +438,7 @@ function FieldInput({
   source?: 'store' | 'env';
   problem: string | null;
   onChange: (v: string) => void;
+  onIssue: (issue: string | null) => void;
   onPasteText: (text: string) => boolean;
 }) {
   const hint = (
@@ -459,6 +491,37 @@ function FieldInput({
           onChange={onChange}
           placeholder={f.placeholder}
           onPasteText={onPasteText}
+        />
+      </Field>
+    );
+  if (f.rows)
+    return (
+      // Not a <label>: the rows hold many controls, each labelled on its own.
+      <div className="set-field stack">
+        <span className="set-label">
+          {f.label}
+          {/* Each row shows its own problem; the hint keeps to the help line. */}
+          {f.help && <span className="set-hint">{f.help}</span>}
+        </span>
+        <RowsInput
+          format={f.rows}
+          label={f.label}
+          value={value}
+          placeholder={f.placeholder}
+          onChange={onChange}
+          onIssue={onIssue}
+        />
+      </div>
+    );
+  if (f.type === 'date')
+    return (
+      <Field label={f.label} hint={hint}>
+        <input
+          className="set-input tnum"
+          type="date"
+          aria-label={f.label}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
         />
       </Field>
     );

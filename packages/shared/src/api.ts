@@ -30,6 +30,7 @@ import {
 import { companionRoutes } from './companion.js';
 import {
   PluginActionRequest,
+  PluginPreviewRequest,
   PluginActionResponse,
   PluginBlocksResponse,
   PluginChipResponse,
@@ -1010,6 +1011,18 @@ export const routes = {
     query: NoQuery,
     body: NoBody,
     response: PluginChipResponse,
+    auth: true,
+  }),
+  /**
+   * A card drawn from setup values that are not saved yet (Settings, Plugins shows it as you
+   * type). Null when the plugin has no preview; nothing is stored and nothing is announced.
+   */
+  pluginPreview: route({
+    method: 'POST',
+    path: '/plugins/:id/preview/:name',
+    query: NoQuery,
+    body: PluginPreviewRequest,
+    response: PluginBlocksResponse,
     auth: true,
   }),
   /** A button on a plugin's card, sheet or banner. */

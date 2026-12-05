@@ -106,6 +106,8 @@ describe('fillDay', () => {
     expect(three.slots).toEqual([null, pills[0]]);
     // Five rows: the bar and all four pills.
     expect(fillDay(w0!, 2, 5)).toEqual({ slots: [null, ...pills], more: 0 });
+    // "+n more" drawn beside the day number: all three rows go to the bar and pills.
+    expect(fillDay(w0!, 2, 3, false)).toEqual({ slots: [null, pills[0], pills[1]], more: 2 });
   });
 
   it('puts a day event in a lane no bar uses that day', () => {

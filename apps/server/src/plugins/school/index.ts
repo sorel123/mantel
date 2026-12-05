@@ -4,6 +4,9 @@
  * an optional school calendar link. After 3 PM the card leads with tomorrow.
  */
 import {
+  parseMenu,
+  parseClosures,
+  type Closure,
   addDays,
   startOfDay,
   toIsoDate,
@@ -17,7 +20,6 @@ import { humanError } from '../registry.js';
 import {
   dayDiff,
   dayWord,
-  entries,
   every,
   fetchIcsEvents,
   plural,
@@ -27,40 +29,7 @@ import {
 import type { Plugin, PluginStatusFields } from '../types.js';
 import { manifest } from './manifest.js';
 
-const WEEKDAYS: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-
-/** "Mon: Pizza; Tue: Tacos" → weekday → menu. */
-export function parseMenu(text: unknown): Map<number, string> {
-  const out = new Map<number, string>();
-  for (const e of entries(text)) {
-    const m = /^([a-z]{3})[a-z]*\.?\s*[:-]\s*(.+)$/i.exec(e);
-    const day = m ? WEEKDAYS[m[1]!.toLowerCase()] : undefined;
-    if (m && day !== undefined) out.set(day, m[2]!.trim());
-  }
-  return out;
-}
-
-export interface Closure {
-  from: string;
-  to: string;
-  name: string;
-}
-
-/** "2026-11-26 Thanksgiving; 2026-12-21..2027-01-01 Winter break; 2027-01-18". */
-export function parseClosures(text: unknown): Closure[] {
-  return entries(text).flatMap((e) => {
-    const m = /^(\d{4}-\d{2}-\d{2})(?:\s*(?:\.\.|to|–|-)\s*(\d{4}-\d{2}-\d{2}))?\s*(.*)$/.exec(e);
-    return m
-      ? [
-          {
-            from: m[1]!,
-            to: m[2] ?? m[1]!,
-            name: m[3]!.replace(/^[:,-]\s*/, '').trim() || 'No school',
-          },
-        ]
-      : [];
-  });
-}
+export { parseMenu, parseClosures, type Closure };
 
 export interface SchoolDay {
   date: Date;
@@ -203,13 +172,13 @@ export function schoolPlugin(deps: PackDeps = {}): Plugin {
   const fetcher = deps.fetch ?? fetch;
   const configured = (c = config) =>
     ['menuUrl', 'menu', 'rotation', 'noSchool', 'calendarUrl'].some((k) => str(c[k]));
-  const values = () => (!configured() && deps.mock ? MOCK : config);
+  const values = (c = config) => (!configured(c) && deps.mock ? MOCK : c);
 
-  const data = (): SchoolData => {
-    const c = values();
+  const data = (typed = config): SchoolData => {
+    const c = values(typed);
     const start =
       str(c.rotationStart) ||
-      (deps.mock && !configured() ? toIsoDate(addDays(now(), -now().getDay() + 1)) : '');
+      (deps.mock && !configured(typed) ? toIsoDate(addDays(now(), -now().getDay() + 1)) : '');
     return {
       menu: parseMenu(c.menu),
       closures: parseClosures(c.noSchool),
@@ -221,8 +190,8 @@ export function schoolPlugin(deps: PackDeps = {}): Plugin {
       ...links,
     };
   };
-  const days = (n: number) => {
-    const d = data();
+  const days = (n: number, c = config) => {
+    const d = data(c);
     return Array.from({ length: n }, (_, i) => dayFor(d, addDays(startOfDay(now()), i)));
   };
 
@@ -318,6 +287,12 @@ export function schoolPlugin(deps: PackDeps = {}): Plugin {
         lastOkAt,
         lastError,
       };
+    },
+    preview(c, name) {
+      // Typed menu, rotation and days off; the links' days are the last ones fetched.
+      return name === 'card'
+        ? schoolCard(days(15, c), now(), configured(c) || Boolean(deps.mock))
+        : undefined;
     },
     blocks(name) {
       if (name === 'card') return schoolCard(days(15), now(), configured() || Boolean(deps.mock));

@@ -140,15 +140,17 @@ export function fillDay(
   week: WeekLayout,
   col: number,
   rows: number,
+  /** False when "+n more" is drawn outside the rows (Month's day cells put it by the number). */
+  moreRow = true,
 ): { slots: Array<CalendarEvent | null>; more: number } {
   // Bars may use every row but one, so a day always has room for "+n more" or a pill.
-  const maxLanes = Math.max(1, rows - 1);
+  const maxLanes = moreRow ? Math.max(1, rows - 1) : rows;
   const covering = week.bars.filter((b) => b.from <= col && b.to >= col);
   const barLanes = new Set(covering.filter((b) => b.lane < maxLanes).map((b) => b.lane));
   const hiddenBars = covering.length - barLanes.size;
   const singles = week.singles[col] ?? [];
   const fitsAll = hiddenBars === 0 && singles.length <= rows - barLanes.size;
-  const usable = fitsAll ? rows : rows - 1;
+  const usable = fitsAll || !moreRow ? rows : rows - 1;
   const slots: Array<CalendarEvent | null> = [];
   let next = 0;
   const top = barLanes.size ? Math.max(...barLanes) + 1 : 0;

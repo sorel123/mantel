@@ -1525,3 +1525,23 @@ test('Ring timeline: open from Home, switch camera and day, step between events'
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
 });
+
+test('plugin setup: rows instead of typed lists, and the card previews before Save', async ({
+  page,
+}) => {
+  const problems = watchConsole(page);
+  await page.goto('/settings#plugins');
+  const tile = page.locator('article.plg-tile[data-plugin="pets"]');
+  await tile.getByRole('button', { name: /^(Set up|Settings)$/ }).click();
+  await tile.getByRole('button', { name: '+ Add a pet' }).click();
+  await tile.getByLabel('Pet’s name').last().fill('Rex');
+  await tile.getByLabel('Job 1', { exact: true }).last().fill('Walk');
+  // The preview redraws from the rows, marked as not saved.
+  const preview = tile.getByLabel('Pet care preview');
+  await expect(tile.getByText('Preview, not saved yet')).toBeVisible();
+  await expect(preview.getByText('Walk', { exact: true })).toBeVisible();
+  // The plain box still holds the same text, for pasting a long list.
+  await tile.getByRole('button', { name: 'Type it instead' }).click();
+  await expect(tile.getByRole('textbox', { name: 'Pets and their jobs' })).toHaveValue('Rex: Walk');
+  expect(problems).toEqual([]);
+});
