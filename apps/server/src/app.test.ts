@@ -104,6 +104,30 @@ describe('mock mode', () => {
     expect(none.blocks).toBeNull();
   });
 
+  it('puts a pushed card on the wall and clears it', async () => {
+    const put = await req(mock.app, 'PUT', '/cards/dishwasher', {
+      text: 'Dishwasher is done',
+      tone: 'good',
+      minutes: 60,
+    });
+    expect(put.status, await put.clone().text()).toBe(200);
+    const card = await json(await req(mock.app, 'GET', '/plugins/custom/blocks/card'));
+    expect(card.blocks.lines[0]).toMatchObject({ text: 'Dishwasher is done', tone: 'good' });
+    expect((await req(mock.app, 'PUT', '/cards/Bad Key!', { text: 'x' })).status).toBe(400);
+    expect((await req(mock.app, 'DELETE', '/cards/dishwasher')).status).toBe(200);
+    const after = await json(await req(mock.app, 'GET', '/plugins/custom/blocks/card'));
+    expect(after.blocks.lines.map((l: { text: string }) => l.text)).not.toContain(
+      'Dishwasher is done',
+    );
+  });
+
+  it('offers a league’s teams for the sports picker', async () => {
+    const { options } = await json(
+      await req(mock.app, 'GET', '/plugins/sports/options/teams?q=nfl'),
+    );
+    expect(options).toContainEqual({ value: 'det', label: 'Detroit Lions' });
+  });
+
   it('geocodes a pasted coordinate pair without a lookup', async () => {
     const res = await req(mock.app, 'POST', '/geocode', { query: '47.6062, -122.3321' });
     const { candidates } = await json(res);
@@ -212,6 +236,8 @@ describe('settings-first server (real mode, fresh data dir)', () => {
         'habits',
         'qotd',
         'sky',
+        'feeds',
+        'custom',
         'reminders',
         'todoist',
         'ha-todo',

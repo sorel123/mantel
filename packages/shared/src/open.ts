@@ -26,6 +26,7 @@ export const TokenScope = z.enum([
   'meals',
   'chores',
   'capture',
+  'cards',
   'admin',
 ]);
 export type TokenScope = z.infer<typeof TokenScope>;
@@ -40,6 +41,10 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, { label: string; hint: strin
   capture: {
     label: 'Voice and notes',
     hint: 'Say things to Mantel ("milk and eggs", "dentist Tuesday at 3") and post wall notes.',
+  },
+  cards: {
+    label: 'Wall cards',
+    hint: 'Put your own cards on the wall (“Dishwasher is done”) and clear them.',
   },
   admin: { label: 'Everything', hint: 'Every route a paired display can use. Keep this one safe.' },
 };
@@ -65,8 +70,8 @@ export const TOKEN_PRESETS: Array<{
   {
     id: 'homeassistant',
     name: 'Home Assistant',
-    scopes: ['read', 'lists', 'chores', 'capture'],
-    hint: 'Sensors, calendars, and adding from Alexa or Assist through Home Assistant.',
+    scopes: ['read', 'lists', 'chores', 'capture', 'cards'],
+    hint: 'Sensors, calendars, adding from Alexa or Assist, and cards your automations send.',
   },
   {
     id: 'claude',
@@ -138,6 +143,9 @@ export const TOKEN_ROUTE_SCOPES: Record<string, TokenScope[]> = {
   say: ['capture', 'lists', 'calendar', 'meals'],
   openState: ['read'],
   todayText: ['read'],
+  // Your own cards: scripts and Home Assistant push a card.
+  cardPut: ['cards'],
+  cardDelete: ['cards'],
 };
 
 /* ---------- natural add ---------- */

@@ -193,15 +193,15 @@ export const pollManifest: PluginManifest = {
 export const sportsManifest: PluginManifest = {
   id: 'sports',
   name: 'Sports',
-  description: 'Your teams: the next game, the live score, the final.',
+  description: 'Your teams: the last result, the next game, and the live score.',
   category: 'info',
   step: null,
   connect: 'fields',
   optional: true,
   docs: 'plugin-pack.md',
   directions: [
-    'Find your team on [espn.com](https://www.espn.com). The address ends with the league and the team’s short name, like /nfl/team/_/name/det.',
-    'Write each as league/team, separated by semicolons: nfl/det; nba/det; eng.1/ars.',
+    'Add a row for each team: pick the league, then the team.',
+    'The card shows each team’s last result from the past week and its next game, and the score while a game is on.',
     'For a kids’ team, paste its schedule link (.ics) from TeamSnap, GameChanger or the league site.',
   ],
   fields: [
@@ -209,9 +209,9 @@ export const sportsManifest: PluginManifest = {
       key: 'teams',
       label: 'Teams',
       type: 'text',
+      rows: 'teams',
       placeholder: 'nfl/det; nba/det; mlb/det; nhl/det',
-      help: 'League and team as ESPN writes them. Leagues: nfl, nba, wnba, mlb, nhl, mls, college-football, mens-college-basketball, eng.1 and more.',
-      getItHere: { label: 'ESPN teams', url: 'https://www.espn.com/nfl/teams' },
+      help: 'Teams ESPN covers: pro leagues, college and the big soccer leagues.',
       pattern: {
         regex: '^\\s*[a-z0-9.-]+/[a-z0-9-]+\\s*(;\\s*[a-z0-9.-]+/[a-z0-9-]+\\s*)*;?\\s*$',
         message: 'Write each as league/team, like nfl/det; nba/lal',
@@ -236,6 +236,16 @@ export const sportsManifest: PluginManifest = {
       dependsOn: { key: 'icsUrl' },
     }),
     field({
+      key: 'show',
+      label: 'For each team',
+      type: 'select',
+      default: 'both',
+      options: [
+        { value: 'both', label: 'Last result and next game' },
+        { value: 'next', label: 'One game: live, today’s final or the next' },
+      ],
+    }),
+    field({
       key: 'finals',
       label: 'Banner when a game ends',
       type: 'toggle',
@@ -245,7 +255,7 @@ export const sportsManifest: PluginManifest = {
   contributes: {
     todayCard: {
       name: 'Sports',
-      description: 'Next game, live score or final for each team.',
+      description: 'Each team’s last result and next game, and live scores.',
       min: [3, 1.5],
       comfort: [4, 2.5],
       data: 'card',
@@ -510,6 +520,117 @@ export const skyManifest: PluginManifest = {
   },
 };
 
+export const feedsManifest: PluginManifest = {
+  id: 'feeds',
+  name: 'News feeds',
+  description: 'Any RSS or Atom feed as a card: local news, a school blog, the word of the day.',
+  category: 'info',
+  step: null,
+  connect: 'fields',
+  optional: true,
+  docs: 'plugin-pack.md',
+  directions: [
+    'Tap a suggestion, or add a row with a feed’s link. Most news sites, blogs and podcasts have one: look for RSS, a feed icon, or add /feed to the address.',
+    'The card shows each feed’s newest items with how long ago, refreshed every half hour.',
+  ],
+  fields: [
+    field({
+      key: 'feeds',
+      label: 'Feeds',
+      type: 'text',
+      rows: 'feeds',
+      required: true,
+      placeholder: 'Word of the day https://www.merriam-webster.com/wotd/feed/rss2',
+      help: 'A name (optional) and the feed’s link.',
+    }),
+    field({
+      key: 'perFeed',
+      label: 'Items from each feed',
+      type: 'number',
+      min: 1,
+      max: 10,
+      default: 4,
+    }),
+    field({
+      key: 'summaries',
+      label: 'Show a line of each summary',
+      type: 'toggle',
+      default: false,
+      help: 'Good for the word of the day: its meaning goes under the word.',
+    }),
+    field({
+      key: 'ambient',
+      label: 'Newest headline on Ambient',
+      type: 'toggle',
+      default: false,
+    }),
+  ],
+  contributes: {
+    todayCard: {
+      name: 'News feeds',
+      description: 'The newest items from your feeds.',
+      min: [3, 1.5],
+      comfort: [4, 3],
+      data: 'card',
+    },
+    ambientSlot: { id: 'feeds', order: 7, data: 'ambient' },
+    events: ['plugin.changed'],
+  },
+};
+
+export const customManifest: PluginManifest = {
+  id: 'custom',
+  name: 'Your own cards',
+  description:
+    'Values from any link (the pool temperature, the car’s charge) and cards your scripts or Home Assistant send.',
+  category: 'info',
+  step: null,
+  connect: 'fields',
+  optional: true,
+  docs: 'plugin-pack.md',
+  directions: [
+    'Add a link that returns JSON or plain text. For JSON, say where the value is, like main.temp or items.0.name.',
+    'To send a card from Home Assistant, a script or a Shortcut, make an API token with the Wall cards scope in Settings, Siri and assistants, then PUT /api/cards/dishwasher with {"text": "Dishwasher is done"}. The guide has examples.',
+    'Pushed cards have an OK button that clears them, and can leave by themselves after some minutes.',
+  ],
+  fields: [
+    field({
+      key: 'title',
+      label: 'Card title',
+      type: 'text',
+      placeholder: 'Around the house',
+    }),
+    field({
+      key: 'links',
+      label: 'Values from links',
+      type: 'text',
+      rows: 'dataLinks',
+      placeholder: 'Pool | https://pool.local/api | temp | °F',
+      help: 'A name, the link, where the value is in the JSON, and a unit.',
+    }),
+    field({
+      key: 'every',
+      label: 'Check the links every (minutes)',
+      type: 'number',
+      min: 1,
+      max: 1440,
+      default: 15,
+      advanced: true,
+    }),
+  ],
+  contributes: {
+    todayCard: {
+      name: 'Your own cards',
+      description: 'Values from links and cards your scripts send.',
+      min: [2.5, 1.5],
+      comfort: [4, 2.5],
+      data: 'card',
+    },
+    ambientSlot: { id: 'custom', order: 3, data: 'ambient' },
+    events: ['plugin.changed', 'plugin.alert'],
+  },
+};
+
 export const pluginPackManifests: PluginManifest[] = [
   birthdaysManifest,
   petsManifest,
@@ -520,6 +641,8 @@ export const pluginPackManifests: PluginManifest[] = [
   habitsManifest,
   qotdManifest,
   skyManifest,
+  feedsManifest,
+  customManifest,
 ];
 
 /** A sample card per pack plugin, for previews of a plugin that is off (and for tests). */
@@ -566,8 +689,14 @@ export function pluginPackSamples(now = new Date()): Record<string, PluginBlocks
       icon: 'trophy',
       lines: [
         { icon: 'trophy', text: 'Lions 24, Packers 17', sub: 'Live · 4th 2:11', tone: 'warn' },
+        {
+          icon: 'check',
+          text: 'Pistons 112, Knicks 104',
+          sub: `Final · Won · ${day(-2)}`,
+          tone: 'good',
+        },
         { icon: 'calendar', text: 'Pistons at Bulls', sub: `${day(2)} 8 PM · in 2 days` },
-        { icon: 'check', text: 'Red Wings 3, Bruins 2', sub: 'Final (OT) · Won', tone: 'good' },
+        { icon: 'trophy', text: 'Red Wings 2, Bruins 3', sub: 'Final (OT) · Lost · Yesterday' },
       ],
     },
     school: {
@@ -631,6 +760,37 @@ export function pluginPackSamples(now = new Date()): Record<string, PluginBlocks
         { icon: 'sunrise', text: 'Sunrise 7:32 AM', sub: 'Sunset 5:08 PM · 9 h 36 min of light' },
         { icon: 'moon', text: 'Waxing gibbous', sub: '78% lit · full moon in 3 days' },
         { icon: 'sparkle', text: 'Geminids peak', sub: 'Dec 14 · in 23 days' },
+      ],
+    },
+    feeds: {
+      title: 'News',
+      icon: 'news',
+      lines: [
+        { icon: 'book', text: 'perspicacious', sub: 'Word of the day · 5 h ago' },
+        {
+          icon: 'news',
+          text: 'City opens the new splash pad at Riverside Park',
+          sub: 'Local news · 1 h ago',
+        },
+        {
+          icon: 'news',
+          text: 'Snow expected Tuesday night; schools watching the forecast',
+          sub: 'Local news · 3 h ago',
+        },
+      ],
+    },
+    custom: {
+      title: 'Around the house',
+      icon: 'gauge',
+      lines: [
+        {
+          icon: 'washer',
+          text: 'Dishwasher is done',
+          tone: 'good',
+          actions: [{ name: 'clear', label: 'OK', args: { key: 'dishwasher' } }],
+        },
+        { icon: 'thermometer', text: '82°F', sub: 'Pool' },
+        { icon: 'gauge', text: '12', sub: 'People in space' },
       ],
     },
   };

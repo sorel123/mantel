@@ -351,6 +351,7 @@ export function IntegrationCard({
               ) : (
                 <FieldInput
                   key={f.key}
+                  plugin={manifest.id}
                   field={f}
                   value={valueOf(f)}
                   isSet={Boolean(status?.hasSecrets.includes(f.key))}
@@ -423,6 +424,7 @@ export function IntegrationCard({
 }
 
 function FieldInput({
+  plugin,
   field: f,
   value,
   isSet,
@@ -432,6 +434,7 @@ function FieldInput({
   onIssue,
   onPasteText,
 }: {
+  plugin: string;
   field: SetupField;
   value: string;
   isSet: boolean;
@@ -505,6 +508,7 @@ function FieldInput({
         </span>
         <RowsInput
           format={f.rows}
+          plugin={plugin}
           label={f.label}
           value={value}
           placeholder={f.placeholder}

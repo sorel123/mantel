@@ -31,6 +31,9 @@ import { companionRoutes } from './companion.js';
 import {
   PluginActionRequest,
   PluginPreviewRequest,
+  CardPush,
+  PluginOptionsQuery,
+  PluginOptionsResponse,
   PluginActionResponse,
   PluginBlocksResponse,
   PluginChipResponse,
@@ -961,6 +964,32 @@ export const routes = {
     query: NoQuery,
     body: PluginPreviewRequest,
     response: PluginBlocksResponse,
+    auth: true,
+  }),
+  /** Choices for a setup row (Sports: the teams of a league, `q` = the league). */
+  pluginOptions: route({
+    method: 'GET',
+    path: '/plugins/:id/options/:name',
+    query: PluginOptionsQuery,
+    body: NoBody,
+    response: PluginOptionsResponse,
+    auth: true,
+  }),
+  /** Your own cards: put a card on the wall from a script, Home Assistant or a Shortcut. */
+  cardPut: route({
+    method: 'PUT',
+    path: '/cards/:key',
+    query: NoQuery,
+    body: CardPush,
+    response: PluginActionResponse,
+    auth: true,
+  }),
+  cardDelete: route({
+    method: 'DELETE',
+    path: '/cards/:key',
+    query: NoQuery,
+    body: NoBody,
+    response: PluginActionResponse,
     auth: true,
   }),
   /** A button on a plugin's card, sheet or banner. */

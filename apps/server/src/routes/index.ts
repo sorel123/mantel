@@ -193,6 +193,23 @@ export function registerRoutes(handle: Handle, deps: AppDeps): OpenService {
   handle('pluginPreview', async ({ params, body }) => ({
     blocks: await registry.preview(params.id!, params.name!, body.config),
   }));
+  handle('pluginOptions', async ({ params, query }) => ({
+    options: await registry.options(params.id!, params.name!, query.q ?? ''),
+  }));
+  handle('cardPut', async ({ params, body }) =>
+    registry.action('custom', 'push', {
+      key: params.key!,
+      text: body.text,
+      ...(body.sub ? { sub: body.sub } : {}),
+      ...(body.icon ? { icon: body.icon } : {}),
+      ...(body.tone ? { tone: body.tone } : {}),
+      ...(body.minutes ? { minutes: body.minutes } : {}),
+      ...(body.banner ? { banner: true } : {}),
+    }),
+  );
+  handle('cardDelete', async ({ params }) =>
+    registry.action('custom', 'clear', { key: params.key! }),
+  );
   handle('pluginAction', async ({ params, body }) =>
     registry.action(params.id!, params.name!, body.args),
   );

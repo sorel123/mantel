@@ -221,10 +221,96 @@ export function parseClosures(text: unknown): Closure[] {
   });
 }
 
+/* ---------- sports teams ---------- */
+
+/** Leagues ESPN covers, as its addresses write them, for the team picker. */
+export const SPORTS_LEAGUES: Array<{ value: string; label: string; sport: string }> = [
+  { value: 'nfl', label: 'NFL', sport: 'football' },
+  { value: 'nba', label: 'NBA', sport: 'basketball' },
+  { value: 'wnba', label: 'WNBA', sport: 'basketball' },
+  { value: 'mlb', label: 'MLB', sport: 'baseball' },
+  { value: 'nhl', label: 'NHL', sport: 'hockey' },
+  { value: 'usa.1', label: 'MLS', sport: 'soccer' },
+  { value: 'usa.nwsl', label: 'NWSL', sport: 'soccer' },
+  { value: 'college-football', label: 'College football', sport: 'football' },
+  { value: 'mens-college-basketball', label: 'Men’s college basketball', sport: 'basketball' },
+  { value: 'womens-college-basketball', label: 'Women’s college basketball', sport: 'basketball' },
+  { value: 'college-baseball', label: 'College baseball', sport: 'baseball' },
+  { value: 'eng.1', label: 'Premier League', sport: 'soccer' },
+  { value: 'esp.1', label: 'La Liga', sport: 'soccer' },
+  { value: 'ger.1', label: 'Bundesliga', sport: 'soccer' },
+  { value: 'ita.1', label: 'Serie A', sport: 'soccer' },
+  { value: 'fra.1', label: 'Ligue 1', sport: 'soccer' },
+  { value: 'uefa.champions', label: 'Champions League', sport: 'soccer' },
+];
+
+/** League → ESPN sport path; soccer leagues are written like `eng.1`, `usa.1`, `uefa.champions`. */
+export const sportOf = (league: string): string | null =>
+  SPORTS_LEAGUES.find((l) => l.value === league)?.sport ??
+  (/^[a-z]{3,5}\.[a-z0-9_]+$|^mls$|^nwsl$/.test(league) ? 'soccer' : null);
+
+export interface TeamRef {
+  league: string;
+  team: string;
+}
+
+/** "nfl/det; eng.1/359" → teams (the team is ESPN's short name or id). */
+export function parseTeams(text: unknown): TeamRef[] {
+  return entries(text).flatMap((e) => {
+    const [league, team] = e
+      .toLowerCase()
+      .split('/')
+      .map((x) => x.trim());
+    return league && team && sportOf(league) ? [{ league, team }] : [];
+  });
+}
+
+/* ---------- news feeds and data links ---------- */
+
+const URL_RE = /^(https?|webcal):\/\/\S+$/i;
+
+export interface FeedRef {
+  name: string;
+  url: string;
+}
+
+/** "NPR https://feeds.npr.org/1001/rss.xml" or a bare link → a feed. */
+export function parseFeed(text: string): FeedRef | null {
+  const words = text.trim().split(/\s+/);
+  const url = words.at(-1) ?? '';
+  if (!URL_RE.test(url)) return null;
+  return { name: words.slice(0, -1).join(' '), url };
+}
+
+export interface DataLinkRef {
+  label: string;
+  url: string;
+  /** Where the value sits in the JSON (`main.temp`, `items.0.name`); empty for plain text. */
+  path: string;
+  /** Written after the value: "°F", "people". */
+  unit: string;
+}
+
+/** "Pool | https://… | temp | °F": a label, a link, an optional JSON path and unit. */
+export function parseDataLink(text: string): DataLinkRef | null {
+  const [label = '', url = '', path = '', unit = ''] = text.split('|').map((x) => x.trim());
+  if (!label || !URL_RE.test(url)) return null;
+  return { label, url, path, unit };
+}
+
 /* ---------- rows: the same lists as Settings edits them ---------- */
 
 /** Which list a `text` setup field holds; Settings shows a row editor for it instead of a box. */
-export const SETUP_ROW_FORMATS = ['birthdays', 'pets', 'habits', 'weekMenu', 'closures'] as const;
+export const SETUP_ROW_FORMATS = [
+  'birthdays',
+  'pets',
+  'habits',
+  'weekMenu',
+  'closures',
+  'teams',
+  'feeds',
+  'dataLinks',
+] as const;
 export type SetupRowFormat = (typeof SETUP_ROW_FORMATS)[number];
 
 export interface BirthdayRow {
@@ -260,12 +346,19 @@ export interface ClosureRow {
   name: string;
 }
 
+export type TeamRow = TeamRef;
+export type FeedRow = FeedRef;
+export type DataLinkRow = DataLinkRef;
+
 export interface RowsByFormat {
   birthdays: BirthdayRow;
   pets: PetRow;
   habits: HabitRow;
   weekMenu: WeekMenuRow;
   closures: ClosureRow;
+  teams: TeamRow;
+  feeds: FeedRow;
+  dataLinks: DataLinkRow;
 }
 
 /** What a list holds as rows, plus the entries that could not be read (kept, never dropped). */
@@ -347,6 +440,12 @@ function readOne(format: SetupRowFormat, e: string): unknown {
       const [day, lunch] = [...m.entries()][0] ?? [];
       return day === undefined ? null : ({ day, lunch: lunch! } satisfies WeekMenuRow);
     }
+    case 'teams':
+      return parseTeams(e)[0] ?? null;
+    case 'feeds':
+      return parseFeed(e);
+    case 'dataLinks':
+      return parseDataLink(e);
     case 'closures': {
       const c = parseClosures(e)[0];
       if (!c) return null;
@@ -389,6 +488,23 @@ export function rowProblem<F extends SetupRowFormat>(
     }
     case 'weekMenu':
       return null;
+    case 'teams': {
+      const r = row as TeamRow;
+      if (!r.league || !sportOf(r.league)) return 'Pick the league.';
+      if (!/^[a-z0-9-]+$/i.test(r.team.trim())) return 'Pick the team.';
+      return null;
+    }
+    case 'feeds': {
+      const r = row as FeedRow;
+      if (!URL_RE.test(r.url.trim())) return 'Paste the feed’s link, starting with https://.';
+      return null;
+    }
+    case 'dataLinks': {
+      const r = row as DataLinkRow;
+      if (!clean(r.label, '|')) return 'Give it a name.';
+      if (!URL_RE.test(r.url.trim())) return 'Paste the link, starting with https://.';
+      return null;
+    }
     case 'closures': {
       const r = row as ClosureRow;
       if (!ISO.test(r.from)) return 'Pick the day.';
@@ -443,6 +559,21 @@ export function writeRow<F extends SetupRowFormat>(format: F, row: RowsByFormat[
       const r = row as WeekMenuRow;
       const lunch = clean(r.lunch);
       return lunch ? `${DAY_NAMES[r.day]}: ${lunch}` : null;
+    }
+    case 'teams': {
+      const r = row as TeamRow;
+      return `${r.league}/${r.team.trim().toLowerCase()}`;
+    }
+    case 'feeds': {
+      const r = row as FeedRow;
+      const name = clean(r.name);
+      return `${name ? `${name} ` : ''}${r.url.trim()}`;
+    }
+    case 'dataLinks': {
+      const r = row as DataLinkRow;
+      const parts = [clean(r.label, '|'), r.url.trim(), clean(r.path, '|'), clean(r.unit, '|')];
+      while (parts.length > 2 && !parts.at(-1)) parts.pop();
+      return parts.join(' | ');
     }
     case 'closures': {
       const r = row as ClosureRow;

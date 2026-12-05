@@ -21,7 +21,7 @@ const ENTITIES: Record<string, string> = {
   hellip: '…',
 };
 
-function decode(s: string): string {
+export function decode(s: string): string {
   return s
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/<[^>]+>/g, '')

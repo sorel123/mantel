@@ -392,6 +392,16 @@ export class PluginRegistry {
     return out ? PluginBlocksSchema.parse(out) : null;
   }
 
+  /** Choices for a setup row; an empty list when the plugin offers none. */
+  async options(
+    idRaw: string,
+    name: string,
+    q: string,
+  ): Promise<Array<{ value: string; label: string }>> {
+    const plugin = this.get(idRaw);
+    return (await plugin.options?.(name, q)) ?? [];
+  }
+
   async chip(idRaw: string, name: string): Promise<PluginChip | null> {
     const plugin = this.shown(idRaw);
     if (!plugin) return null;

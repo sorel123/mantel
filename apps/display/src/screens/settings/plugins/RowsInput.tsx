@@ -6,12 +6,16 @@
  * "Type it instead" shows the plain box for pasting a long list.
  */
 import {
+  SPORTS_LEAGUES,
   daysInMonth,
   readRows,
   rowProblem,
   writeRows,
   type BirthdayRow,
   type ClosureRow,
+  type DataLinkRow,
+  type FeedRow,
+  type TeamRow,
   type HabitRow,
   type HabitUnit,
   type PetRow,
@@ -20,6 +24,7 @@ import {
   type WeekMenuRow,
 } from '@mantel/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { api } from '../../../lib/api';
 import { TextInput } from '../controls';
 
 const MONTHS = [
@@ -44,7 +49,18 @@ const BLANK: { [F in SetupRowFormat]: () => RowsByFormat[F] } = {
   habits: () => ({ name: '', every: 1, unit: 'weeks', person: '' }),
   weekMenu: () => ({ day: 6, lunch: '' }),
   closures: () => ({ from: '', to: '', name: '' }),
+  teams: () => ({ league: '', team: '' }),
+  feeds: () => ({ name: '', url: '' }),
+  dataLinks: () => ({ label: '', url: '', path: '', unit: '' }),
 };
+
+/** One-tap feeds people reach for (the News feeds plugin). */
+const FEED_SUGGESTIONS: FeedRow[] = [
+  { name: 'Word of the day', url: 'https://www.merriam-webster.com/wotd/feed/rss2' },
+  { name: 'NPR', url: 'https://feeds.npr.org/1001/rss.xml' },
+  { name: 'BBC News', url: 'https://feeds.bbci.co.uk/news/rss.xml' },
+  { name: 'NASA', url: 'https://www.nasa.gov/feed/' },
+];
 
 const ADD_LABEL: Record<SetupRowFormat, string> = {
   birthdays: 'Add a birthday',
@@ -52,6 +68,9 @@ const ADD_LABEL: Record<SetupRowFormat, string> = {
   habits: 'Add a habit',
   weekMenu: 'Add the weekend',
   closures: 'Add a day off',
+  teams: 'Add a team',
+  feeds: 'Add a feed',
+  dataLinks: 'Add a link',
 };
 
 /** A row is worth keeping in the editor (and worth warning about) once anything is typed. */
@@ -60,6 +79,7 @@ const touched = (format: SetupRowFormat, row: unknown) =>
 
 export function RowsInput<F extends SetupRowFormat>({
   format,
+  plugin,
   label,
   value,
   placeholder,
@@ -67,6 +87,8 @@ export function RowsInput<F extends SetupRowFormat>({
   onIssue,
 }: {
   format: F;
+  /** The plugin the field belongs to, for choices it offers (Sports: a league's teams). */
+  plugin: string;
   label: string;
   value: string;
   placeholder?: string;
@@ -139,7 +161,7 @@ export function RowsInput<F extends SetupRowFormat>({
         <RowShell
           key={i}
           flat={format === 'weekMenu'}
-          tall={format === 'pets'}
+          tall={format === 'pets' || format === 'dataLinks'}
           problem={problems[i] ?? null}
           onRemove={format === 'weekMenu' ? null : () => remove(i)}
           removeLabel={`Remove row ${i + 1}`}
@@ -158,6 +180,19 @@ export function RowsInput<F extends SetupRowFormat>({
           )}
           {format === 'closures' && (
             <ClosureFields row={row as ClosureRow} onChange={(r) => update(i, r as never)} />
+          )}
+          {format === 'teams' && (
+            <TeamFields
+              plugin={plugin}
+              row={row as TeamRow}
+              onChange={(r) => update(i, r as never)}
+            />
+          )}
+          {format === 'feeds' && (
+            <FeedFields row={row as FeedRow} onChange={(r) => update(i, r as never)} />
+          )}
+          {format === 'dataLinks' && (
+            <DataLinkFields row={row as DataLinkRow} onChange={(r) => update(i, r as never)} />
           )}
         </RowShell>
       ))}
@@ -191,6 +226,21 @@ export function RowsInput<F extends SetupRowFormat>({
           />
         </RowShell>
       ))}
+      {format === 'feeds' && (
+        <div className="set-chips rows-suggest" role="group" aria-label="Popular feeds">
+          {FEED_SUGGESTIONS.filter((f) => !rows.some((r) => (r as FeedRow).url === f.url)).map(
+            (f) => (
+              <button
+                key={f.url}
+                type="button"
+                onClick={() => commit([...rows, f as RowsByFormat[F]])}
+              >
+                + {f.name}
+              </button>
+            ),
+          )}
+        </div>
+      )}
       <div className="rows-foot">
         {!(format === 'weekMenu' && weekendShown) && (
           <button
@@ -467,5 +517,147 @@ function ClosureFields({ row, onChange }: { row: ClosureRow; onChange: (r: Closu
         onChange={(name) => onChange({ ...row, name })}
       />
     </>
+  );
+}
+
+/** A league, then its teams as ESPN lists them (fetched through the plugin). */
+function TeamFields({
+  plugin,
+  row,
+  onChange,
+}: {
+  plugin: string;
+  row: TeamRow;
+  onChange: (r: TeamRow) => void;
+}) {
+  const [teams, setTeams] = useState<Array<{ value: string; label: string }> | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!row.league) return;
+    let live = true;
+    setTeams(null);
+    setFailed(false);
+    api
+      .call('pluginOptions', { params: { id: plugin, name: 'teams' }, query: { q: row.league } })
+      .then((r) => live && setTeams(r.options))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [plugin, row.league]);
+  const known = teams?.some((t) => t.value === row.team);
+  return (
+    <>
+      <select
+        className="set-input"
+        aria-label="League"
+        value={row.league}
+        onChange={(e) => onChange({ league: e.target.value, team: '' })}
+      >
+        <option value="">League</option>
+        {SPORTS_LEAGUES.map((l) => (
+          <option key={l.value} value={l.value}>
+            {l.label}
+          </option>
+        ))}
+        {row.league && !SPORTS_LEAGUES.some((l) => l.value === row.league) && (
+          <option value={row.league}>{row.league}</option>
+        )}
+      </select>
+      {failed || (teams && teams.length === 0) ? (
+        // ESPN not reachable: the team's short name from its espn.com address still works.
+        <TextInput
+          label="Team"
+          placeholder="Team, like det"
+          value={row.team}
+          className="grow"
+          onChange={(team) => onChange({ ...row, team })}
+        />
+      ) : (
+        <select
+          className="set-input grow"
+          aria-label="Team"
+          value={row.team}
+          disabled={!row.league || !teams}
+          onChange={(e) => onChange({ ...row, team: e.target.value })}
+        >
+          <option value="">
+            {!row.league ? 'Team' : teams ? 'Pick the team' : 'Loading teams…'}
+          </option>
+          {row.team && teams && !known && <option value={row.team}>{row.team}</option>}
+          {(teams ?? []).map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </>
+  );
+}
+
+function FeedFields({ row, onChange }: { row: FeedRow; onChange: (r: FeedRow) => void }) {
+  return (
+    <>
+      <TextInput
+        label="Feed name"
+        placeholder="Name (optional)"
+        value={row.name}
+        className="rows-person"
+        onChange={(name) => onChange({ ...row, name })}
+      />
+      <TextInput
+        label="Feed link"
+        placeholder="https://…/feed.xml"
+        type="url"
+        inputMode="url"
+        value={row.url}
+        className="grow"
+        onChange={(url) => onChange({ ...row, url })}
+      />
+    </>
+  );
+}
+
+function DataLinkFields({
+  row,
+  onChange,
+}: {
+  row: DataLinkRow;
+  onChange: (r: DataLinkRow) => void;
+}) {
+  return (
+    <div className="rows-pet">
+      <div className="rows-job">
+        <TextInput
+          label="Name"
+          placeholder="Pool temperature"
+          value={row.label}
+          className="grow"
+          onChange={(label) => onChange({ ...row, label })}
+        />
+        <TextInput
+          label="Unit (optional)"
+          placeholder="Unit, like °F"
+          value={row.unit}
+          className="rows-unit"
+          onChange={(unit) => onChange({ ...row, unit })}
+        />
+      </div>
+      <TextInput
+        label="Link"
+        placeholder="https://… (JSON or plain text)"
+        type="url"
+        inputMode="url"
+        value={row.url}
+        onChange={(url) => onChange({ ...row, url })}
+      />
+      <TextInput
+        label="Where the value is (optional)"
+        placeholder="Where in the JSON, like main.temp (empty for plain text)"
+        value={row.path}
+        onChange={(path) => onChange({ ...row, path })}
+      />
+    </div>
   );
 }

@@ -18,6 +18,7 @@ function Harness({
   return (
     <RowsInput
       format={format}
+      plugin="test"
       label="List"
       value={value}
       onChange={(v) => {

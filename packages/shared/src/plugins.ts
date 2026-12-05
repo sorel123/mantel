@@ -92,7 +92,9 @@ export type PluginTone = z.infer<typeof PluginTone>;
  * An icon from the display's bundled set: `trash`, `recycle`, `leaf`, `timer`, `bell`, `check`,
  * `alert`, `calendar`, `star`, `info`, `clock`, `box`; v4 G adds `cake`, `heart`, `paw`, `vote`,
  * `trophy`, `school`, `lunch`, `house`, `lock`, `unlock`, `door`, `washer`, `bolt`, `sprout`, `pill`,
- * `chat`, `sun`, `sunrise`, `sunset`, `moon`, `sparkle`. Unknown names draw `info`.
+ * `chat`, `sun`, `sunrise`, `sunset`, `moon`, `sparkle`, `send`, `plus`, `minus`; feeds and your own
+ * cards add `news`, `book`, `gauge`, `link`, `thermometer`, `drop`, `car`, `music`. Unknown names
+ * draw `info`.
  */
 export const PluginIcon = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
@@ -119,6 +121,7 @@ export const PluginLine = z.object({
   actions: z.array(PluginAction).default([]),
 });
 export type PluginLine = z.infer<typeof PluginLine>;
+export type PluginLineInput = z.input<typeof PluginLine>;
 
 /** A number picker (the timers' custom dial). Pressing Start posts `{ value }` (in `unit`) to `action`. */
 export const PluginDial = z.object({
@@ -185,6 +188,26 @@ export type PluginChipInput = z.input<typeof PluginChip>;
 
 export const PluginBlocksResponse = z.object({ blocks: PluginBlocks.nullable() });
 export const PluginChipResponse = z.object({ chip: PluginChip.nullable() });
+/**
+ * A card pushed to "Your own cards" (`PUT /api/cards/:key`, token scope `cards`). The same key
+ * replaces it; `minutes` takes it off the wall by itself; `banner` also rings a banner once.
+ */
+export const CardPush = z.object({
+  text: z.string().trim().min(1).max(200),
+  sub: z.string().max(200).optional(),
+  icon: PluginIcon.optional(),
+  tone: PluginTone.optional(),
+  minutes: z.number().int().min(1).max(43_200).optional(),
+  banner: z.boolean().optional(),
+});
+export type CardPush = z.infer<typeof CardPush>;
+
+/** Choices a setup row offers (the teams of a league), from `GET /plugins/:id/options/:name`. */
+export const PluginOptionsQuery = z.object({ q: z.string().max(100).optional() });
+export const PluginOptionsResponse = z.object({
+  options: z.array(z.object({ value: z.string(), label: z.string() })),
+});
+export type PluginOptionsResponse = z.infer<typeof PluginOptionsResponse>;
 /** Settings' live preview: the card drawn from values that are typed but not saved. */
 export const PluginPreviewRequest = z.object({
   config: z.record(z.string(), ConfigValue).default({}),
