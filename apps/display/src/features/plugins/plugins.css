@@ -251,15 +251,30 @@
 }
 
 /* ---------- dock chips ---------- */
+/* The chips share one quiet tray; a chip that needs attention gets a coloured icon and a dot,
+   not a filled orange button (two of those used to pull the eye off the whole wall). */
+.dock .ptray {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  height: 48px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+.dock .ptray:empty {
+  display: none;
+}
 .dock .pchip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 48px;
-  min-width: 48px;
-  padding: 0 14px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
   border-radius: var(--radius-pill);
-  background: var(--surface-2);
+  background: transparent;
   color: var(--ink);
   font: 600 15px/1 var(--body);
   white-space: nowrap;
@@ -277,24 +292,46 @@
 .dock .pchip span {
   color: var(--ink-2);
 }
+.dock .pchip:active {
+  background: var(--surface);
+}
 .dock .pchip[data-tone='warn'] {
-  background: var(--warn);
-  color: var(--accent-ink);
-  animation: pchip-pulse var(--slow) var(--ease) infinite alternate;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
 }
 .dock .pchip[data-tone='warn'] span {
   color: inherit;
 }
 .dock .pchip[data-tone='good'] {
-  background: color-mix(in srgb, var(--good) 18%, transparent);
+  color: var(--good);
 }
-@keyframes pchip-pulse {
+.dock .pchip .pdot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+.dock .pchip[data-tone='good'] .pdot {
+  background: var(--good);
+}
+/* The warn dot breathes, slowly; the button itself stays still. */
+.dock .pchip[data-tone='warn'] .pdot {
+  animation: pdot-breathe 1.6s var(--ease) infinite alternate;
+}
+@keyframes pdot-breathe {
+  from {
+    opacity: 1;
+  }
   to {
-    transform: scale(1.05);
+    opacity: 0.35;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dock .pchip[data-tone='warn'] {
+  .dock .pchip[data-tone='warn'] .pdot {
     animation: none;
   }
 }
@@ -425,7 +462,7 @@
   }
   .dock .pchip:not([data-plugin='timers'], [data-plugin='inbox']) {
     padding: 0;
-    width: 48px;
+    width: 44px;
     justify-content: center;
   }
 }

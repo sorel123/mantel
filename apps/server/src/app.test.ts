@@ -86,6 +86,24 @@ describe('mock mode', () => {
     });
   }
 
+  it('previews a plugin card from typed values without saving them', async () => {
+    const res = await req(mock.app, 'POST', '/plugins/pets/preview/card', {
+      config: { pets: 'Rex: walk, dinner' },
+    });
+    expect(res.status).toBe(200);
+    const { blocks } = await json(res);
+    expect(blocks.title).toBe('Rex');
+    expect(blocks.lines.map((l: { text: string }) => l.text)).toEqual(['Walk', 'Dinner']);
+    // Nothing was stored: the saved card still shows the sample pets.
+    const saved = await json(await req(mock.app, 'GET', '/plugins/pets/blocks/card'));
+    expect(saved.blocks.lines.length).toBeGreaterThan(1);
+    // A plugin without a preview answers null.
+    const none = await json(
+      await req(mock.app, 'POST', '/plugins/sky/preview/card', { config: {} }),
+    );
+    expect(none.blocks).toBeNull();
+  });
+
   it('geocodes a pasted coordinate pair without a lookup', async () => {
     const res = await req(mock.app, 'POST', '/geocode', { query: '47.6062, -122.3321' });
     const { candidates } = await json(res);

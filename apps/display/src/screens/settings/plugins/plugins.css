@@ -104,3 +104,185 @@
   justify-content: flex-end;
   margin-top: -8px;
 }
+
+/* Setup open: the tile takes the whole row, the card preview beside the form. */
+.plg-tile.open {
+  grid-column: 1 / -1;
+}
+.plg-split {
+  display: grid;
+  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.plg-side {
+  position: sticky;
+  top: 12px;
+}
+@media (max-width: 760px) {
+  .plg-split {
+    grid-template-columns: 1fr;
+  }
+  .plg-side {
+    position: static;
+  }
+}
+
+/* Row editors for the setup lists (RowsInput). */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.rows-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.rows-row.bad {
+  box-shadow: inset 0 0 0 1.5px var(--warn);
+}
+.rows-fields {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rows-fields .set-input {
+  min-width: 0;
+}
+.rows-fields .grow {
+  flex: 1 1 160px;
+}
+.rows-year {
+  width: 5.5em;
+}
+.rows-num {
+  width: 4em;
+  text-align: center;
+}
+.rows-person {
+  flex: 0 1 140px;
+}
+.rows-word,
+.rows-day {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.rows-day {
+  width: 6.5em;
+}
+.rows-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+.rows-pet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.rows-jobs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.rows-job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.rows-x {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink-2);
+  font-size: 22px;
+  cursor: pointer;
+}
+.rows-x:hover {
+  background: var(--surface-2);
+}
+.rows-problem {
+  flex-basis: 100%;
+  font-size: 14px;
+}
+.rows-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.rows-text {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.rows-empty {
+  margin: 0;
+}
+/* Beside the preview the form is narrow: the directions sit above the fields, not beside them. */
+.plg-setup .set-int-body.with-aside {
+  grid-template-columns: minmax(0, 1fr);
+}
+.plg-setup .set-directions {
+  order: -1;
+}
+.rows-row.flat {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.rows-row.tall {
+  align-items: flex-start;
+}
+.rows-job {
+  flex-wrap: nowrap;
+}
+.rows-job .grow {
+  flex: 1 1 80px;
+  min-width: 0;
+}
+.rows-time {
+  width: 8em;
+  flex: none;
+}
+.plg-setup,
+.plg-setup .set-field,
+.rows-row {
+  min-width: 0;
+}
+.rows-job .set-linkbtn {
+  white-space: nowrap;
+}
+.plg-caption {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.plg-caption.draft {
+  color: var(--accent);
+}

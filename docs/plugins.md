@@ -294,6 +294,13 @@ export function moonPlugin(): Plugin {
    draws it, refetches it on `plugin.changed { id: 'moon' }` and every two minutes, and Ambient
    shows the line on full-moon nights. Turning the plugin off in Settings hides both.
 
+For Settings' live preview, implement `preview(config, name)`: the same blocks drawn from the
+values typed in the setup form (merged over the saved ones), with nothing stored or announced.
+Settings calls it through `POST /api/plugins/:id/preview/:name { config }` while someone types.
+A `text` field holding a list can set `rows` (`birthdays`, `pets`, `habits`, `weekMenu`,
+`closures`, see `packages/shared/src/plugin-setup.ts`) to get a row editor instead of one box;
+`type: 'date'` gives a date picker.
+
 For buttons, implement `action(name, args)` and put `actions` on lines or blocks; for something
 that needs attention now, `ctx.emit({ type: 'plugin.alert', payload: { ... } })` (see
 `plugins/timers/index.ts`). To test, call `blocks()` and `action()` on the plugin with a hand-made

@@ -27,8 +27,8 @@ export const birthdaysManifest: PluginManifest = {
   optional: true,
   docs: 'plugin-pack.md',
   directions: [
-    'Type each birthday as a name and a date, one per line: Mia 2015-03-14, or Grandma 03-02 when you do not know the year.',
-    'Add the word anniversary for an anniversary: Mom and Dad anniversary 2010-06-12.',
+    'Add a row for each birthday: the name, the month and day, and the year if you know it (then the card says how old they turn).',
+    'Tick Anniversary for an anniversary. Switch to “Type it” to paste a list like Mia 2015-03-14; Grandma 03-02.',
     'Birthdays already on your calendars (Google’s Birthdays calendar, for one) are found by themselves.',
   ],
   fields: [
@@ -36,8 +36,9 @@ export const birthdaysManifest: PluginManifest = {
       key: 'list',
       label: 'Birthdays',
       type: 'text',
+      rows: 'birthdays',
       placeholder: 'Mia 2015-03-14; Grandma 03-02; Mom and Dad anniversary 2010-06-12',
-      help: 'A name and a date per entry, separated by semicolons. With the year, the card says how old they turn.',
+      help: 'With the year, the card says how old they turn.',
       pattern: {
         regex: '^([^;]*\\d{1,2}[-/]\\d{1,2}[^;]*)(;[^;]*\\d{1,2}[-/]\\d{1,2}[^;]*)*;?\\s*$',
         message: 'Write each one as a name and a date, like Mia 2015-03-14; Grandma 03-02',
@@ -90,8 +91,8 @@ export const petsManifest: PluginManifest = {
   optional: true,
   docs: 'plugin-pack.md',
   directions: [
-    'Write each pet, a colon, then its jobs with a time: Biscuit: breakfast 7:30, dinner 17:30, walk 18:00.',
-    'Separate pets with a semicolon. A job without a time is just “today”.',
+    'Add a row for each pet, then its jobs with a time: breakfast 7:30, dinner 5:30 PM, walk.',
+    'A job without a time is just “today”. The preview shows the card as you type.',
     'Add the Pet care card to Today. Tap a name on a job to mark it done; everything resets at midnight.',
   ],
   fields: [
@@ -99,10 +100,11 @@ export const petsManifest: PluginManifest = {
       key: 'pets',
       label: 'Pets and their jobs',
       type: 'text',
+      rows: 'pets',
       required: true,
       placeholder:
         'Biscuit: breakfast 7:30, dinner 17:30, walk 18:00; Luna: breakfast 7, meds 20:00',
-      help: 'Pet name, a colon, then jobs and times. Separate pets with a semicolon.',
+      help: 'Each pet and its jobs. A job without a time is for any time today.',
       pattern: {
         regex: '^[^:;]+:[^;]+(;\\s*[^:;]+:[^;]+)*;?\\s*$',
         message: 'Write it as Name: job time, job time; Name: job time',
@@ -284,6 +286,7 @@ export const schoolManifest: PluginManifest = {
       key: 'menu',
       label: 'Or a weekly menu',
       type: 'text',
+      rows: 'weekMenu',
       placeholder: 'Mon: Pizza; Tue: Tacos; Wed: Chicken nuggets; Thu: Pasta; Fri: Fish sticks',
       help: 'Repeats every week. Used when the link has nothing for a day.',
     }),
@@ -297,7 +300,7 @@ export const schoolManifest: PluginManifest = {
     field({
       key: 'rotationStart',
       label: 'A recent first day of the rotation',
-      type: 'text',
+      type: 'date',
       placeholder: '2026-11-17',
       dependsOn: { key: 'rotation' },
       pattern: { regex: '^\\d{4}-\\d{2}-\\d{2}$', message: 'Write the date as 2026-11-17' },
@@ -306,8 +309,9 @@ export const schoolManifest: PluginManifest = {
       key: 'noSchool',
       label: 'No-school days',
       type: 'text',
+      rows: 'closures',
       placeholder: '2026-11-26 Thanksgiving; 2026-12-21..2027-01-01 Winter break',
-      help: 'A date or a range (with ..) and a name, separated by semicolons. They do not count in the rotation.',
+      help: 'A day or a range, and what it is. They do not count in the rotation.',
     }),
     field({
       key: 'calendarUrl',
@@ -405,7 +409,7 @@ export const habitsManifest: PluginManifest = {
   optional: true,
   docs: 'plugin-pack.md',
   directions: [
-    'Write each one with how often: Water the plants every 5 days; Vitamins daily for Jay; Furnace filter every 90 days.',
+    'Add a row for each one with how often: Water the plants every 5 days, Vitamins every day for Jay, Furnace filter every 3 months.',
     'Add the Habits card to Today and tap Done when it is done. The card counts from there.',
   ],
   fields: [
@@ -413,10 +417,11 @@ export const habitsManifest: PluginManifest = {
       key: 'habits',
       label: 'Habits',
       type: 'text',
+      rows: 'habits',
       required: true,
       placeholder:
         'Water the plants every 5 days; Vitamins daily for Jay; Furnace filter every 90 days',
-      help: 'A name, then daily, weekly, every N days or every N weeks, and “for” a person if it is theirs.',
+      help: 'How often, and who it is for when it is one person’s.',
     }),
   ],
   contributes: {

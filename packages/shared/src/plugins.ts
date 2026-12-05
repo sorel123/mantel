@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { IsoDateTime } from './models.js';
+import { SETUP_ROW_FORMATS } from './plugin-setup.js';
 import {
   ConfigValue,
   IntegrationId,
@@ -36,6 +37,8 @@ export const SetupFieldType = z.enum([
   'select',
   'toggle',
   'number',
+  /** A day, kept as 2026-11-17. */
+  'date',
 ]);
 export type SetupFieldType = z.infer<typeof SetupFieldType>;
 
@@ -71,6 +74,11 @@ export const SetupField = z.object({
   readOnly: z.boolean().default(false),
   /** Name of the environment variable that is read when nothing is saved. */
   env: z.string().optional(),
+  /**
+   * A `text` field that holds one of the plugin pack's lists (`plugin-setup.ts`): Settings shows
+   * rows to fill in instead of one box, and writes the same text back.
+   */
+  rows: z.enum(SETUP_ROW_FORMATS).optional(),
 });
 export type SetupField = z.infer<typeof SetupField>;
 
@@ -177,6 +185,10 @@ export type PluginChipInput = z.input<typeof PluginChip>;
 
 export const PluginBlocksResponse = z.object({ blocks: PluginBlocks.nullable() });
 export const PluginChipResponse = z.object({ chip: PluginChip.nullable() });
+/** Settings' live preview: the card drawn from values that are typed but not saved. */
+export const PluginPreviewRequest = z.object({
+  config: z.record(z.string(), ConfigValue).default({}),
+});
 export const PluginActionRequest = z.object({
   args: z.record(z.string(), ConfigValue).default({}),
 });

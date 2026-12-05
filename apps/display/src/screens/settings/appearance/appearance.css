@@ -373,3 +373,15 @@ button.sk-tile:active {
   width: 34px;
   height: 34px;
 }
+
+/* Event colours: three sample event stripes. */
+.sk-evc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 96px;
+}
+.sk-evc i {
+  height: 8px;
+  border-radius: 4px;
+}

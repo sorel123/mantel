@@ -2,10 +2,12 @@
  * Calendar data for the Today and Month screens: fetch hooks that refetch on
  * `calendar.changed`, plus date and time formatting shared by both screens.
  */
-import type { CalendarEvent, Countdown, Meal, ResponseOf } from '@mantel/shared';
+import type { CalendarEvent, Countdown, Meal, Person, ResponseOf } from '@mantel/shared';
 import { addDays, startOfDay, toIsoDate, toLocalIso } from '@mantel/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api';
+import { useBootstrapState } from '../../lib/bootstrap';
+import { useSkin } from '../../lib/theme';
 import { onServerEvent } from '../../lib/events';
 
 export const monthNames = [
@@ -183,7 +185,29 @@ export function useEvents(from: Date, to: Date) {
     NONE,
     { from: from.getTime(), to: to.getTime() },
   );
-  return { events: data, status, reload };
+  const { appearance } = useSkin();
+  const { state: boot } = useBootstrapState();
+  const people = boot.status === 'ready' ? boot.data.people : NO_PEOPLE;
+  const byPerson = appearance.eventColour === 'person';
+  const events = useMemo(
+    () => (byPerson ? colourByPerson(data, people) : data),
+    [byPerson, data, people],
+  );
+  return { events, status, reload };
+}
+
+const NO_PEOPLE: Person[] = [];
+
+/**
+ * Appearance > Event colours > By person: an event for exactly one person takes that person's
+ * colour. Events for several people, or nobody, keep their calendar's colour.
+ */
+export function colourByPerson(events: CalendarEvent[], people: Person[]): CalendarEvent[] {
+  const colour = new Map(people.map((p) => [p.id, p.color]));
+  return events.map((e) => {
+    const c = e.personIds.length === 1 ? colour.get(e.personIds[0]!) : undefined;
+    return c && c !== e.color ? { ...e, color: c } : e;
+  });
 }
 
 export function useCountdowns(): Countdown[] {
