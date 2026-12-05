@@ -29,6 +29,9 @@ export function useFitGrid(enabled: boolean) {
     if (!grid || typeof ResizeObserver === 'undefined') return;
     if (!enabled) {
       grid.classList.remove('packed', 'fits');
+      // Arrange lays the cards out in plain rows from the top: start there, not wherever the
+      // packed grid was scrolled to (a card half above the edge can't be picked up).
+      grid.scrollTop = 0;
       for (const s of grid.querySelectorAll<HTMLElement>(':scope > .hm-slot'))
         s.style.gridRowEnd = '';
       return;
