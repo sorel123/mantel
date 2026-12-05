@@ -33,6 +33,7 @@ import { LightColorSheet } from './LightColor';
 import { NowPlayingCard } from './NowPlaying';
 import { RoomCard, type ConfirmRequest } from './Rooms';
 import { useCardDrag } from './useCardDrag';
+import { useFitGrid } from './useFitGrid';
 import { useHome, type HomeData } from './useHome';
 
 /**
@@ -404,6 +405,8 @@ function Body({
 
   const drawn = cards.filter((c) => !c.hidden && standsAlone(c.key, style) && byKey.has(c.key));
   const main = drawn.filter((c) => !c.side);
+  // Packed like a masonry wall, and tighter when crowded; plain rows while arranging.
+  const fit = useFitGrid(!arranging);
   const side = drawn.filter((c) => c.side);
   const hasGroupCams = style !== 'cards' && groupCams(cards).length > 0;
 
@@ -537,8 +540,10 @@ function Body({
           </div>
         </div>
       )}
-      <div className={`hm-main${rail ? '' : ' no-rail'}${dragging ? ' dragging' : ''}`}>
-        <div className="hm-rooms">
+      <div
+        className={`hm-main${rail ? '' : ' no-rail'}${dragging ? ' dragging' : ''}${fit.tight ? ' tight' : ''}`}
+      >
+        <div className="hm-rooms" ref={fit.ref}>
           {main.map(renderCard)}
           {empty && !main.length && (
             <div className="card hm-empty">

@@ -1216,3 +1216,44 @@
   color: var(--ink);
   font-weight: 600;
 }
+
+/* Packed room grid (useFitGrid): 2 px rows, each card spans what its height needs plus the
+   16 px gap, so short cards close up under each other instead of waiting for the row. */
+.hm-rooms.packed {
+  grid-auto-rows: 2px;
+  row-gap: 0;
+}
+.hm-rooms.packed > .hm-slot {
+  grid-row-start: auto;
+  align-self: start;
+}
+/* Still more than fits: smaller switches and spacing before anything scrolls under the dock. */
+.hm-main.tight .hm-room {
+  gap: 6px;
+  padding: 12px 12px 10px;
+}
+.hm-main.tight .hm-lr {
+  min-height: 46px;
+}
+.hm-main.tight .hm-dial {
+  width: 132px;
+  height: 132px;
+}
+.hm-main.tight .hm-dial .rd b {
+  font-size: 40px;
+}
+.hm-main.tight .hm-pm button {
+  height: 48px;
+}
+.hm-main.tight .hm-tabs button {
+  min-height: 44px;
+}
+/* Everything fits: no fade at the bottom (it is only there to hint that the rest scrolls). */
+.hm-rooms.packed.fits {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.hm-main.tight .hm-sens {
+  gap: 4px;
+  padding-top: 4px;
+}
