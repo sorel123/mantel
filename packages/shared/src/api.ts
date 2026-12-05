@@ -102,6 +102,16 @@ import {
   WebRtcOk,
 } from './home-webrtc.js';
 import {
+  RingClipQuery,
+  RingEventsQuery,
+  RingEventsResponse,
+  RingLiveRequest,
+  RingLiveResponse,
+  RingOk,
+  RingSnapshotQuery,
+  RingStatusResponse,
+} from './ring.js';
+import {
   WeatherPlaceQuery,
   WeatherQuipResponse,
   WeatherSearchQuery,
@@ -642,6 +652,58 @@ export const routes = {
     query: NoQuery,
     body: NoBody,
     response: WebRtcOk,
+    auth: true,
+  }),
+  /* ---- Ring developer API: timeline, events, clips, Ring's own live video ---- */
+  ringStatus: route({
+    method: 'GET',
+    path: '/ring/status',
+    query: NoQuery,
+    body: NoBody,
+    response: RingStatusResponse,
+    auth: true,
+  }),
+  ringEvents: route({
+    method: 'GET',
+    path: '/ring/devices/:id/events',
+    query: RingEventsQuery,
+    body: NoBody,
+    response: RingEventsResponse,
+    auth: true,
+  }),
+  /** MP4 footage from `start` for `duration` ms, fetched from Ring when asked (nothing is kept). */
+  ringClip: route({
+    method: 'GET',
+    path: '/ring/devices/:id/clip',
+    query: RingClipQuery,
+    body: NoBody,
+    response: null,
+    // Checked by the handler from `?key=`, since `<video>` cannot send the header.
+    auth: false,
+  }),
+  ringSnapshot: route({
+    method: 'GET',
+    path: '/ring/devices/:id/snapshot',
+    query: RingSnapshotQuery,
+    body: NoBody,
+    response: null,
+    auth: false,
+  }),
+  /** Ring's own live video: the server relays the display's WHEP offer to Ring. */
+  ringLiveOffer: route({
+    method: 'POST',
+    path: '/ring/devices/:id/live',
+    query: NoQuery,
+    body: RingLiveRequest,
+    response: RingLiveResponse,
+    auth: true,
+  }),
+  ringLiveClose: route({
+    method: 'DELETE',
+    path: '/ring/devices/:id/live/:session',
+    query: NoQuery,
+    body: NoBody,
+    response: RingOk,
     auth: true,
   }),
   media: route({

@@ -8,6 +8,7 @@ import {
   showsRecording,
   useLiveFrames,
 } from '../../features/doorbell';
+import { openTimeline, ringDeviceFor, useRing } from '../../features/ring';
 import { Icon } from './icons';
 
 /** Stills refresh this often while the Home screen is up. */
@@ -41,6 +42,8 @@ export function CamerasCard({
 }) {
   const tick = useTick();
   useLiveFrames();
+  const ring = useRing();
+  const ringFirst = cameras.map((c) => ringDeviceFor(ring, c)).find((d) => d !== null) ?? null;
   useEffect(() => {
     rememberCameraNames(cameras);
   }, [cameras]);
@@ -64,6 +67,11 @@ export function CamerasCard({
           {tile(main, 0, true)}
           {rest.length > 0 && <div className="hm-thumbs">{rest.map((c, i) => tile(c, i + 1))}</div>}
         </>
+      )}
+      {ringFirst && !tools && (
+        <button className="hm-cams-back" onClick={() => openTimeline(ringFirst.id)}>
+          Scroll back through recordings
+        </button>
       )}
     </div>
   );

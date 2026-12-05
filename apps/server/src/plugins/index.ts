@@ -42,6 +42,7 @@ import { customPlugin } from './custom/index.js';
 import { sportsPlugin } from './sports/index.js';
 import { WeatherService } from './weather-service.js';
 import { weatherPlugin } from './weather/index.js';
+import { ringPlugin } from './ring/index.js';
 
 export interface PluginSet {
   plugins: Plugin[];
@@ -77,6 +78,7 @@ export function createPlugins(ctx: ProviderContext, opts: CreatePluginsOptions =
   const lists = realLists(ctx);
   const reminders = new RemindersBridge(ctx.db, lists.store, lists.sync, ctx.now);
   lists.sync.reminders = reminders;
+  const ring = ringPlugin(ctx, opts.fetch ? { fetch: opts.fetch } : {});
   const plugins: Plugin[] = [
     googlePlugin(calendar),
     icalPlugin(calendar, opts.fetch),
@@ -100,6 +102,7 @@ export function createPlugins(ctx: ProviderContext, opts: CreatePluginsOptions =
     remindersPlugin(lists.sync, reminders),
     todoistPlugin(lists.sync, opts.fetch),
     haTodoPlugin(lists.sync, () => (home.live.current() as RealHome).client ?? null),
+    ring,
   ];
   return {
     plugins,
@@ -110,6 +113,7 @@ export function createPlugins(ctx: ProviderContext, opts: CreatePluginsOptions =
       photos: mixer,
       home: home.live.proxy,
       lists,
+      ring: ring.service,
     },
   };
 }
@@ -178,3 +182,4 @@ export { manifest as customManifest } from './custom/manifest.js';
 export { manifest as remindersManifest } from './reminders/manifest.js';
 export { manifest as todoistManifest } from './todoist/manifest.js';
 export { manifest as haTodoManifest } from './ha-todo/manifest.js';
+export { manifest as ringManifest } from './ring/manifest.js';

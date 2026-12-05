@@ -32,6 +32,7 @@ import {
   remindersManifest,
   todoistManifest,
   haTodoManifest,
+  ringManifest,
 } from './index.js';
 
 export const builtInManifests: PluginManifest[] = [
@@ -57,6 +58,7 @@ export const builtInManifests: PluginManifest[] = [
   remindersManifest,
   todoistManifest,
   haTodoManifest,
+  ringManifest,
 ];
 
 /** The manifests whose plugins run for real in mock mode (they need no outside service). */

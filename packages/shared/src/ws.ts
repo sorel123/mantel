@@ -11,6 +11,7 @@ import { PluginAlertPayload } from './plugins.js';
 import { WeatherAlertPayload, WeatherSnapshotExtended } from './weather-extended.js';
 import { RewardsRedeemed } from './rewards.js';
 import { ActivityAdded } from './digest.js';
+import { RingEvent } from './ring.js';
 
 const event = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
   z.object({ type: z.literal(type), payload });
@@ -52,6 +53,8 @@ export const PluginChanged = event(
 );
 /** A plugin wants attention now (a kitchen timer rang): every display wakes and shows a banner. */
 export const PluginAlert = event('plugin.alert', PluginAlertPayload);
+/** Ring said a camera saw motion or the doorbell was pressed (Ring developer API webhook). */
+export const RingEventPush = event('ring.event', z.object({ event: RingEvent }));
 export const DisplayReload = event('display.reload', z.object({}));
 export const DisplayWake = event(
   'display.wake',
@@ -81,6 +84,7 @@ export const WsEvent = z.discriminatedUnion('type', [
   NotesChanged,
   InboxChanged,
   ActivityAdded,
+  RingEventPush,
 ]);
 export type WsEvent = z.infer<typeof WsEvent>;
 export type WsEventType = WsEvent['type'];

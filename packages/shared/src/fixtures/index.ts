@@ -8,6 +8,7 @@ import { inboxRouteFixtures } from '../inbox.js';
 import { DEFAULT_PANEL, type JsonRouteName, type ResponseOf } from '../api.js';
 import { addDays, startOfDay, toLocalIso } from '../time.js';
 import { MOCK_WEBRTC_ANSWER } from '../home-webrtc.js';
+import { ringDevices, ringEvents, ringStatus } from './ring.js';
 import { eventsInRange, countdowns, meals } from './calendar.js';
 import { homeConfig, homeConnection, homeDiscovery, homeState, mediaPlayers } from './home.js';
 import {
@@ -39,6 +40,7 @@ export * from './lists.js';
 export * from './list-sync.js';
 export * from './meals.js';
 export * from './recipes.js';
+export * from './ring.js';
 export * from './open.js';
 export * from './people.js';
 export * from './photos.js';
@@ -130,6 +132,12 @@ export function routeFixtures(now = new Date()): {
     cameraWebrtcCandidate: { ok: true },
     cameraWebrtcCandidates: { candidates: [], closed: false },
     cameraWebrtcClose: { ok: true },
+    ringStatus: ringStatus(),
+    ringEvents: {
+      events: ringEvents(ringDevices[0]!.id, now.getTime() - 86_400_000, now.getTime()),
+    },
+    ringLiveOffer: { session: 'ring-live-mock', answer: MOCK_WEBRTC_ANSWER, maxSeconds: 60 },
+    ringLiveClose: { ok: true },
     media: { players },
     mediaCall: { ok: true, player: players[0]! },
     homeConnection: homeConnection(now),
@@ -312,6 +320,18 @@ export function wsFixtures(now = new Date()) {
     {
       type: 'home.doorbell',
       payload: { cameraEntityId: 'camera.front_door', at: toLocalIso(now), durationSeconds: 30 },
+    },
+    {
+      type: 'ring.event',
+      payload: {
+        event: {
+          id: 'ring-front-door-1',
+          deviceId: 'ring-front-door',
+          kind: 'ring',
+          subType: null,
+          at: now.getTime(),
+        },
+      },
     },
     { type: 'home.presence', payload: { presence: home.presence } },
     { type: 'media.state', payload: { player: { ...mediaPlayers(now)[0]!, state: 'paused' } } },

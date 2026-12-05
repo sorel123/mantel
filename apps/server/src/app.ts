@@ -19,6 +19,7 @@ import { registerRoutes } from './routes/index.js';
 import { mountInboxUpload } from './plugins/inbox/index.js';
 import { mountMcp } from './plugins/mcp/index.js';
 import { mountAlexa } from './plugins/voice/alexa.js';
+import { mountRingPublic } from './plugins/ring/public.js';
 import { BoxService } from './box/index.js';
 import { FakeNetwork, NetworkManagerNetwork } from './box/network.js';
 import { DisplayScheduler } from './schedule.js';
@@ -187,6 +188,8 @@ export function createApp(config: Config, overrides: CreateAppOptions = {}) {
   else providers.calendar.mount?.(api, auth);
 
   box?.mount(api);
+  // Ring's developer API calls these itself: account linking and webhooks (no device key).
+  mountRingPublic(api, auth, () => providers.ring);
   // v4 K: the form upload the iPhone Shortcut and the phone's share sheet post to.
   mountInboxUpload(api, auth, db, tokens);
 

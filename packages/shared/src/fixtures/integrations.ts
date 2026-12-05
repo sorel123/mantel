@@ -18,6 +18,7 @@ import { inboxManifest, mailinManifest } from '../inbox.js';
 import { digestManifest } from './digest.js';
 import { haTodoManifest, remindersManifest, todoistManifest } from './list-sync.js';
 import { settings } from './settings.js';
+import { ringManifest } from '../ring.js';
 
 const field = (
   f: Partial<PluginManifest['fields'][number]> &
@@ -437,6 +438,7 @@ export const pluginManifests: PluginManifest[] = [
   remindersManifest,
   todoistManifest,
   haTodoManifest,
+  ringManifest,
 ];
 
 export function integrationStatuses(now = new Date()): IntegrationStatus[] {
@@ -566,6 +568,23 @@ export function integrationStatuses(now = new Date()): IntegrationStatus[] {
       ...base('ha-todo'),
       state: 'connected',
       summary: '3 to-do lists in Home Assistant · no lists shared yet',
+    },
+    {
+      ...base('ring'),
+      state: 'connected',
+      summary: 'Linked to j***@example.com · 3 cameras',
+      lastOkAt: ok,
+      config: {
+        clientId: 'amzn1.ring.app.mantel',
+        liveVia: 'homeassistant',
+        days: 7,
+        accountLinkUrl: 'https://mantel.example.com/api/ring/link',
+        tokenExchangeUrl: 'https://mantel.example.com/api/ring/token-exchange',
+        webhookUrl: 'https://mantel.example.com/api/ring/webhook',
+        homepageUrl: 'https://mantel.example.com/settings#integrations',
+      },
+      hasSecrets: ['clientSecret', 'hmacKey'],
+      sources: { clientId: 'store', clientSecret: 'store', hmacKey: 'store' },
     },
   ];
 }

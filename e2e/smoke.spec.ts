@@ -1495,6 +1495,37 @@ test('digest: the wall card, "since you last looked", a test digest from Setting
   expect(problems).toEqual([]);
 });
 
+test('Ring timeline: open from Home, switch camera and day, step between events', async ({
+  page,
+}) => {
+  await page.goto('/?mode=daylight');
+  await page
+    .getByRole('navigation', { name: 'Screens' })
+    .getByRole('button', { name: 'Home' })
+    .click();
+  await page.getByRole('button', { name: 'Scroll back through recordings' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Recordings' });
+  await expect(sheet).toBeVisible();
+  // Mock Ring keeps no footage, so the still and the note show.
+  await expect(sheet.getByRole('status')).toContainText('Ring kept nothing');
+  await sheet.getByRole('tab', { name: 'Driveway' }).click();
+  await expect(sheet.getByRole('tab', { name: 'Driveway' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await sheet.getByRole('tab', { name: 'Yesterday' }).click();
+  await expect(
+    sheet.getByRole('button', { name: /^(Human|Vehicle|Motion|Package) at / }).first(),
+  ).toBeAttached();
+  const before = await sheet.locator('.rt-scroll').evaluate((el) => el.scrollLeft);
+  await sheet.getByRole('button', { name: 'Earlier event' }).click();
+  await expect
+    .poll(() => sheet.locator('.rt-scroll').evaluate((el) => el.scrollLeft))
+    .toBeLessThan(before);
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
+});
+
 test('plugin setup: rows instead of typed lists, and the card previews before Save', async ({
   page,
 }) => {

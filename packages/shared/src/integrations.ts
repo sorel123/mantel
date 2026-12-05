@@ -57,6 +57,8 @@ export const IntegrationId = z.enum([
   'reminders',
   'todoist',
   'ha-todo',
+  // Ring's developer API: timeline and Ring's own live video
+  'ring',
 ]);
 export type IntegrationId = z.infer<typeof IntegrationId>;
 

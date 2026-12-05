@@ -1,0 +1,260 @@
+/* Ring timeline: a sheet over every screen, with the day strip under the picture. */
+.rt {
+  position: absolute;
+  inset: 0;
+  z-index: 52;
+  display: grid;
+  place-items: center;
+}
+.rt-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 16, 0.5);
+  animation: doorbell-fade var(--std) var(--ease) both;
+}
+.rt-card {
+  position: relative;
+  width: min(1040px, calc(100% - 48px));
+  max-height: calc(100% - 40px);
+  padding: 20px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 24px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  animation: doorbell-in var(--std) var(--ease) both;
+}
+.rt-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.rt-head .h2 {
+  margin: 0;
+}
+.rt-cams,
+.rt-days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rt-cams {
+  flex: 1;
+}
+.rt-cams button,
+.rt-days button,
+.rt-actions button,
+.rt-close {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-weight: 650;
+  font-size: 15px;
+  white-space: nowrap;
+  transition: transform var(--fast) var(--ease);
+}
+.rt-cams button.on,
+.rt-days button.on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.rt-close {
+  margin-left: auto;
+}
+.rt-cams button:active,
+.rt-days button:active,
+.rt-actions button:active,
+.rt-close:active {
+  transform: scale(0.96);
+}
+.rt-video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 52vh;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #111;
+}
+.rt-video img,
+.rt-video video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.rt-video.loading img,
+.rt-video.still img,
+.rt-video.none img,
+.rt-video.error img,
+.rt-video.ended img {
+  filter: brightness(0.75);
+}
+.rt-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rt-badge.live {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.rt-badge i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+  animation: doorbell-pulse calc(var(--slow) * 2) ease-in-out infinite;
+}
+.rt-note {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 15px;
+}
+.rt-note.error {
+  background: rgba(120, 30, 20, 0.75);
+}
+.rt-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rt-days {
+  flex: 1;
+  min-width: 0;
+}
+.rt-actions {
+  display: flex;
+  gap: 8px;
+}
+.rt-actions .go {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.rt-strip {
+  position: relative;
+  height: 76px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.rt-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.rt-scroll::-webkit-scrollbar {
+  display: none;
+}
+.rt-track {
+  height: 100%;
+  box-sizing: border-box;
+}
+.rt-day {
+  position: relative;
+  height: 100%;
+}
+.rt-future {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    color-mix(in srgb, var(--ink) 6%, transparent) 6px 12px
+  );
+}
+.rt-hour {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.rt-hour em {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.rt-mark {
+  position: absolute;
+  top: 14px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface-2);
+}
+.rt-mark::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+.rt-mark.ring {
+  background: var(--warn);
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  top: 12px;
+}
+.rt-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+.rt-playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -5px;
+  border: 6px solid transparent;
+  border-top-color: var(--ink);
+}
+.rt-empty {
+  margin: 8px 0 4px;
+  color: var(--ink-2);
+}
+/* Entry point under the Home cameras. */
+.hm-cams-back {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-weight: 650;
+  font-size: 15px;
+}

@@ -408,6 +408,45 @@ export function registerRoutes(handle: Handle, deps: AppDeps): OpenService {
     'cameraStream',
     image('camera', (id, signal) => providers.home.cameraStream(id, signal), 'no-store'),
   );
+  /* ---- Ring developer API (timeline, events, clips, Ring's own live video) ---- */
+  handle('ringStatus', async () => providers.ring.status());
+  handle('ringEvents', async ({ params, query }) => {
+    const to = query.to ?? Date.now();
+    const from = query.from ?? to - 86_400_000;
+    if (to - from > 62 * 86_400_000) throw new HttpError('bad_request', 'ask for at most 62 days');
+    return providers.ring.events(params.id ?? '', from, to);
+  });
+  handle('ringClip', async ({ c, query, params }) => {
+    if (!auth.verify(c.req.header(DEVICE_KEY_HEADER) ?? query.key))
+      throw new HttpError('unauthorized', 'missing or invalid device key');
+    const bytes = await providers.ring.clip(
+      params.id ?? '',
+      query.start,
+      query.duration,
+      c.req.raw.signal,
+    );
+    if (!bytes) throw notFound('footage at that time');
+    return new Response(bytes.body, {
+      headers: { 'content-type': bytes.contentType, 'cache-control': 'no-store', ...bytes.headers },
+    });
+  });
+  handle('ringSnapshot', async ({ c, query, params }) => {
+    if (!auth.verify(c.req.header(DEVICE_KEY_HEADER) ?? query.key))
+      throw new HttpError('unauthorized', 'missing or invalid device key');
+    const bytes = await providers.ring.snapshot(params.id ?? '', query.at);
+    if (!bytes) throw notFound('picture at that time');
+    return new Response(bytes.body, {
+      headers: { 'content-type': bytes.contentType, 'cache-control': 'private, max-age=300' },
+    });
+  });
+  handle('ringLiveOffer', async ({ params, body }) =>
+    providers.ring.liveOffer(params.id ?? '', body.offer),
+  );
+  handle('ringLiveClose', async ({ params }) => {
+    await providers.ring.liveClose(params.id ?? '', params.session ?? '');
+    return { ok: true as const };
+  });
+
   // Live video over WebRTC: the server relays offer, answer and candidates to Home Assistant.
   handle('cameraWebrtcOffer', async ({ params, body }) =>
     providers.home.webrtcOffer(params.id ?? '', body.offer),
