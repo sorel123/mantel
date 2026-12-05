@@ -1,4 +1,4 @@
-import type { TextSize } from '@mantel/shared';
+import type { EventColour, TextSize } from '@mantel/shared';
 import {
   CUSTOM_SKIN_ID,
   FONTS,
@@ -38,6 +38,12 @@ const TEXT_SIZES: Array<[TextSize, string]> = [
   ['compact', 'Compact'],
   ['default', 'Default'],
   ['large', 'Large'],
+];
+
+/** Event colour choices, each with three sample stripes. */
+const EVENT_COLOURS: Array<[EventColour, string, string[]]> = [
+  ['calendar', 'By calendar', ['#3a6fd8', '#3a6fd8', '#8a5cc9']],
+  ['person', 'By person', ['#e0613f', '#3a6fd8', '#2f9a62']],
 ];
 
 /**
@@ -263,6 +269,32 @@ export function AppearanceSection({
             >
               <span className="big" style={{ fontSize: 15 * TEXT_SCALE[id] }}>
                 Leo soccer · 10:00
+              </span>
+              <small>{label}</small>
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      <Field
+        label="Event colours"
+        hint="By person colours an event for one person in their colour, like Skylight. Events for several people keep their calendar's colour."
+      >
+        <div className="sk-faces" role="radiogroup" aria-label="Event colours">
+          {EVENT_COLOURS.map(([id, label, sample]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={(value.eventColour ?? 'calendar') === id}
+              aria-label={label}
+              className="sk-face"
+              onClick={() => set({ eventColour: id })}
+            >
+              <span className="sk-evc" aria-hidden="true">
+                {sample.map((c, i) => (
+                  <i key={i} style={{ background: c }} />
+                ))}
               </span>
               <small>{label}</small>
             </button>
