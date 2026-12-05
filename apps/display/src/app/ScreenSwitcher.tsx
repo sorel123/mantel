@@ -97,6 +97,16 @@ export function ScreenSwitcher({
     swipe.progress.set(w > GAP ? -v / w : 0);
   });
 
+  // Arriving by a dock tap (or at start-up), the screen's cards rise in one after another
+  // (`.screen-enter` in shell.css). Not after a swipe: that screen was already in view.
+  const [entering, setEntering] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (landed.current || reduced) return;
+    setEntering(current);
+    const t = setTimeout(() => setEntering(null), 900);
+    return () => clearTimeout(t);
+  }, [current, reduced]);
+
   // A swipe landed: the neighbour that slid in is now the current screen at x = 0. Done before
   // paint so the frame never shows the old screen.
   useLayoutEffect(() => {
@@ -153,7 +163,7 @@ export function ScreenSwitcher({
     return (
       <motion.section
         key={s.id}
-        className={`screen${active ? ' screen-active' : ' screen-peek'}`}
+        className={`screen${active ? ' screen-active' : ' screen-peek'}${active && entering === s.id ? ' screen-enter' : ''}`}
         data-screen={active ? s.id : undefined}
         aria-hidden={active ? undefined : true}
         style={
