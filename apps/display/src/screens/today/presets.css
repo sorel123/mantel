@@ -278,7 +278,7 @@
 }
 .today .frow.past,
 .today .frow.dim {
-  opacity: 0.5;
+  opacity: 0.62;
 }
 .today .fnone {
   color: var(--ink-3);
@@ -475,7 +475,7 @@
   align-self: center;
 }
 .today .brow.past {
-  opacity: 0.4;
+  opacity: 0.58;
 }
 .today .brow.now .bti {
   font-weight: 600;

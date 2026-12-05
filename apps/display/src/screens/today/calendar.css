@@ -68,7 +68,7 @@
   background: var(--pc);
 }
 .cal .ev .ti {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.25;
   min-width: 0;
@@ -87,7 +87,7 @@
   align-self: center;
 }
 .cal .ev.past {
-  opacity: 0.45;
+  opacity: 0.62;
 }
 .cal .ev.now {
   background: var(--accent-soft);

@@ -124,7 +124,7 @@ export function MonthGrid({ toggle }: { toggle?: React.ReactNode }) {
                 );
               }),
               ...week.bars
-                .filter((b) => b.lane < Math.max(1, fit - 1))
+                .filter((b) => b.lane < fit)
                 .map((b) => (
                   <WeekBar
                     key={`b${w}-${b.event.id}-${b.from}`}
@@ -159,14 +159,14 @@ function DayCell({
   out: boolean;
   isToday: boolean;
   selected: boolean;
-  /** Rows of pills that fit in a cell, bars and the "+n more" row included. */
+  /** Rows of pills that fit in a cell under the day number ("+n more" sits beside the number). */
   fit: number;
   onOpen: () => void;
 }) {
   const cls = ['cell', out && 'out', isToday && 'is-today', selected && 'sel']
     .filter(Boolean)
     .join(' ');
-  const { slots, more } = fillDay(week, col, fit);
+  const { slots, more } = fillDay(week, col, fit, false);
   const dimmed = useDimmed();
   const total =
     week.bars.filter((b) => b.from <= col && b.to >= col).length + week.singles[col]!.length;
@@ -191,7 +191,11 @@ function DayCell({
           <span key={`bar${i}`} className="under-bar" aria-hidden="true" />
         ),
       )}
-      {more > 0 && <span className="pill more">+{more} more</span>}
+      {more > 0 && (
+        <span className="pill more tnum" aria-hidden="true">
+          +{more}
+        </span>
+      )}
     </button>
   );
 }
