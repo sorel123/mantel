@@ -16,12 +16,14 @@ import './plugins.css';
 export function PluginChips() {
   const on = usePluginOn();
   const list = usePluginManifests().filter((m) => dockChipOf(m) && on(m.id));
+  if (!list.length) return null;
+  // One tray, so several chips read as a group rather than a row of separate buttons.
   return (
-    <>
+    <span className="ptray">
       {list.map((m) => (
         <Chip key={m.id} manifest={m} />
       ))}
-    </>
+    </span>
   );
 }
 
@@ -55,6 +57,7 @@ function Chip({ manifest }: { manifest: PluginManifest }) {
       disabled={!open}
     >
       <PluginIcon name={chip.icon} />
+      {(chip.tone === 'warn' || chip.tone === 'good') && <i className="pdot" aria-hidden="true" />}
       {chip.countdownTo && (
         <b>
           <Countdown to={chip.countdownTo} />
