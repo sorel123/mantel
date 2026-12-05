@@ -1,5 +1,5 @@
 /**
- * The mailbox Forward to Mantel reads, behind a small interface so mock mode and the tests can
+ * The mailbox Forward to Mantel (and Family heads-up) reads, behind a small interface so mock mode and the tests can
  * hand in fixture mail. The real one is IMAP over TLS (imapflow), parsed with mailparser.
  */
 import { ImapFlow } from 'imapflow';
@@ -34,6 +34,16 @@ export interface Mailbox {
   /** Unread messages, oldest first, at most `limit`. */
   unread(limit: number): Promise<MailMessage[]>;
   markRead(uids: number[]): Promise<void>;
+  /**
+   * Messages that arrived since `since`, newest first, at most `limit`, skipping those `known`
+   * says were read before (by Message-ID). Changes no flags: Family heads-up opens the folder
+   * read-only so the family's own mail stays unread.
+   */
+  recent(
+    since: Date,
+    limit: number,
+    known?: (messageId: string) => boolean,
+  ): Promise<MailMessage[]>;
   /** For Test: how many messages, and the newest one. Changes nothing. */
   summary(): Promise<MailboxSummary>;
   close(): Promise<void>;
@@ -45,6 +55,8 @@ export interface MailboxOptions {
   user: string;
   pass: string;
   folder: string;
+  /** Open the folder read-only (IMAP EXAMINE): nothing can be marked read or moved. */
+  readOnly?: boolean;
 }
 
 export type OpenMailbox = (o: MailboxOptions) => Promise<Mailbox>;
@@ -94,7 +106,7 @@ export const openImap: OpenMailbox = async (o) => {
   // A dropped connection must not crash the server.
   client.on('error', () => {});
   await client.connect();
-  const lock = await client.getMailboxLock(o.folder);
+  const lock = await client.getMailboxLock(o.folder, o.readOnly ? { readOnly: true } : {});
   return {
     async unread(limit) {
       const uids = (await client.search({ seen: false }, { uid: true })) || [];
@@ -107,7 +119,25 @@ export const openImap: OpenMailbox = async (o) => {
       return out;
     },
     async markRead(uids) {
+      if (o.readOnly) return;
       if (uids.length) await client.messageFlagsAdd(uids, ['\\Seen'], { uid: true });
+    },
+    async recent(since, limit, known) {
+      const uids = (await client.search({ since }, { uid: true })) || [];
+      if (!uids.length) return [];
+      // Envelopes first (small), so mail read on an earlier check is not downloaded again.
+      const fresh: number[] = [];
+      for await (const msg of client.fetch(uids, { uid: true, envelope: true }, { uid: true })) {
+        const id = msg.envelope?.messageId ?? `uid-${msg.uid}`;
+        if (!known?.(id)) fresh.push(msg.uid);
+      }
+      const pick = fresh.sort((a, b) => b - a).slice(0, limit);
+      const out: MailMessage[] = [];
+      if (!pick.length) return out;
+      for await (const msg of client.fetch(pick, { uid: true, source: true }, { uid: true })) {
+        if (msg.source) out.push(await parseMail(msg.uid, msg.source));
+      }
+      return out.sort((a, b) => b.uid - a.uid);
     },
     async summary() {
       const count = client.mailbox ? client.mailbox.exists : 0;
@@ -141,6 +171,12 @@ export function memoryMailbox(messages: MailMessage[]): OpenMailbox {
     },
     async markRead(uids) {
       for (const u of uids) read.add(u);
+    },
+    async recent(since, limit, known) {
+      return messages
+        .filter((m) => (!m.date || m.date >= since) && !known?.(m.messageId))
+        .sort((a, b) => b.uid - a.uid)
+        .slice(0, limit);
     },
     async summary() {
       const last = messages.at(-1);

@@ -93,8 +93,8 @@ export type PluginTone = z.infer<typeof PluginTone>;
  * `alert`, `calendar`, `star`, `info`, `clock`, `box`; v4 G adds `cake`, `heart`, `paw`, `vote`,
  * `trophy`, `school`, `lunch`, `house`, `lock`, `unlock`, `door`, `washer`, `bolt`, `sprout`, `pill`,
  * `chat`, `sun`, `sunrise`, `sunset`, `moon`, `sparkle`, `send`, `plus`, `minus`; feeds and your own
- * cards add `news`, `book`, `gauge`, `link`, `thermometer`, `drop`, `car`, `music`. Unknown names
- * draw `info`.
+ * cards add `news`, `book`, `gauge`, `link`, `thermometer`, `drop`, `car`, `music`; Family
+ * heads-up adds `mail`. Unknown names draw `info`.
  */
 export const PluginIcon = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
@@ -104,6 +104,11 @@ export const PluginAction = z.object({
   label: z.string(),
   args: z.record(z.string(), ConfigValue).default({}),
   tone: z.enum(['normal', 'primary', 'warn']).default('normal'),
+  /** Draw a round icon button instead of the label (the label is still read out and shown on hover). */
+  icon: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]*$/)
+    .optional(),
 });
 export type PluginAction = z.infer<typeof PluginAction>;
 export type PluginActionInput = z.input<typeof PluginAction>;
@@ -112,6 +117,8 @@ export type PluginActionInput = z.input<typeof PluginAction>;
 export const PluginLine = z.object({
   /** Stable key for the row (a timer id); defaults to its position. */
   id: z.string().optional(),
+  /** A small heading drawn above this row when it differs from the row before ("Coming up"). */
+  section: z.string().optional(),
   icon: PluginIcon.optional(),
   text: z.string(),
   sub: z.string().optional(),

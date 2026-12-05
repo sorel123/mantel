@@ -40,6 +40,7 @@ const ORDER = [
   'sky',
   'feeds',
   'custom',
+  'headsup',
   'housestatus',
   'trash',
   'timers',

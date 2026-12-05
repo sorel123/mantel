@@ -1545,3 +1545,18 @@ test('plugin setup: rows instead of typed lists, and the card previews before Sa
   await expect(tile.getByRole('textbox', { name: 'Pets and their jobs' })).toHaveValue('Rex: Walk');
   expect(problems).toEqual([]);
 });
+
+test('family heads-up: email notices on the card and in the digest, gift order left out', async ({
+  page,
+}) => {
+  const problems = watchConsole(page);
+  await page.goto('/settings#plugins');
+  const tile = page.locator('article.plg-tile[data-plugin="headsup"]');
+  await expect(tile.getByText('Not on the calendar')).toBeVisible();
+  await expect(tile.getByText(/Soccer practice moved to 6 PM/)).toBeVisible();
+  await expect(tile.getByText(/necklace|gift/i)).toHaveCount(0);
+  await page.goto('/app#digest');
+  await expect(page.getByText('From email · not on the calendar')).toBeVisible();
+  await expect(page.getByText(/Zoo trip permission slip/)).toBeVisible();
+  expect(problems).toEqual([]);
+});

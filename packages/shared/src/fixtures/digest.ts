@@ -101,6 +101,24 @@ export function sampleDigest(now: Date): Digest {
     dinner: 'Tacos',
     birthdays: [],
     alerts: [{ icon: 'trash', text: 'Trash goes out tonight', tone: 'warn' }],
+    notices: [
+      {
+        id: 'n-slip',
+        text: 'Ava: zoo trip permission slip',
+        sub: 'Due tomorrow · $12 · from Ms. Park',
+        icon: 'check',
+        tone: 'warn',
+        personIds: ['ava'],
+      },
+      {
+        id: 'n-picture',
+        text: 'Ava: picture day',
+        sub: `${addDays(day, 3).toLocaleDateString('en-US', { weekday: 'long' })} · from Lincoln Elementary`,
+        icon: 'calendar',
+        tone: 'normal',
+        personIds: ['ava'],
+      },
+    ],
   };
 }
 

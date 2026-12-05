@@ -99,6 +99,27 @@ export function DigestView({ digest, people }: { digest: Digest; people: Person[
     ),
   });
 
+  if (digest.notices.length)
+    parts.push({
+      key: 'notices',
+      node: (
+        <section className="dg-card" aria-label="From family email">
+          <h2 className="eyebrow">From email · not on the calendar</h2>
+          <ul className="dg-notices">
+            {digest.notices.map((n) => (
+              <li key={n.id} className={n.tone}>
+                <PluginIcon name={n.icon} />
+                <span className="dg-title">
+                  {n.text}
+                  {n.sub && <small>{n.sub}</small>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ),
+    });
+
   if (digest.chores.length)
     parts.push({
       key: 'chores',

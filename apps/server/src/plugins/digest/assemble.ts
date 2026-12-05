@@ -8,6 +8,7 @@ import type {
   Chore,
   Digest,
   DigestChore,
+  DigestNotice,
   DigestEvent,
   DigestInclude,
   DigestKind,
@@ -34,6 +35,8 @@ export interface DigestInput {
   weather: WeatherSnapshot | null;
   /** Lines from other plugins (trash day...). */
   alerts: Digest['alerts'];
+  /** From family email, not on the calendar yet (Family heads-up). */
+  notices?: DigestNotice[];
   summary?: string | undefined;
 }
 
@@ -140,6 +143,11 @@ export function assembleDigest(i: DigestInput): Digest {
 
   const weather = i.include.weather ? weatherLine(i.weather, date, i.kind) : undefined;
   const alerts = i.include.alerts ? i.alerts : [];
+  // Family heads-up is for the whole family: a parent needs the kids' school notes too. The
+  // person's own come first.
+  const mine = (n: DigestNotice) => (i.person && n.personIds.includes(i.person.id) ? 0 : 1);
+  const notices =
+    i.include.notices !== false ? [...(i.notices ?? [])].sort((a, b) => mine(a) - mine(b)) : [];
 
   const name = i.person?.name;
   const greeting =
@@ -172,6 +180,7 @@ export function assembleDigest(i: DigestInput): Digest {
     dinner,
     birthdays,
     alerts,
+    notices,
   };
 }
 

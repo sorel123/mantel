@@ -200,6 +200,8 @@ export const DigestInclude = z.object({
   weather: z.boolean().default(true),
   birthdays: z.boolean().default(true),
   alerts: z.boolean().default(true),
+  /** Family heads-up: dates and to-dos read from family email that are not on the calendar. */
+  notices: z.boolean().default(true),
 });
 export type DigestInclude = z.infer<typeof DigestInclude>;
 export const DIGEST_INCLUDE_LABELS: Record<keyof DigestInclude, string> = {
@@ -209,6 +211,7 @@ export const DIGEST_INCLUDE_LABELS: Record<keyof DigestInclude, string> = {
   weather: 'Weather in one line, and any warning',
   birthdays: 'Birthdays',
   alerts: 'Trash day and other reminders',
+  notices: 'From family email: dates and to-dos not on the calendar yet',
 };
 const DEFAULT_INCLUDE: DigestInclude = {
   events: true,
@@ -217,6 +220,7 @@ const DEFAULT_INCLUDE: DigestInclude = {
   weather: true,
   birthdays: true,
   alerts: true,
+  notices: true,
 };
 
 /** One person's digest. A person with no entry gets `defaultDigestPerson`. */
@@ -360,6 +364,22 @@ export const DigestAlert = z.object({
   tone: z.enum(['normal', 'warn', 'good']).default('normal'),
 });
 
+/**
+ * Something read from family email that the calendar does not have yet (Family heads-up):
+ * "Picture day" with "Thursday · from Lincoln Elementary".
+ */
+export const DigestNotice = z.object({
+  id: z.string(),
+  text: z.string(),
+  sub: z.string().optional(),
+  icon: z.string().default('mail'),
+  tone: z.enum(['normal', 'warn', 'good']).default('normal'),
+  /** Who it is about; empty for the whole family. Everyone's digest gets it; theirs first. */
+  personIds: z.array(Id).default([]),
+});
+export type DigestNotice = z.infer<typeof DigestNotice>;
+export type DigestNoticeInput = z.input<typeof DigestNotice>;
+
 export const Digest = z.object({
   /** Whose digest; null for the household. */
   personId: Id.nullable(),
@@ -385,6 +405,8 @@ export const Digest = z.object({
   dinner: z.string().nullable(),
   birthdays: z.array(z.string()),
   alerts: z.array(DigestAlert),
+  /** From family email, not on the calendar yet (Family heads-up). */
+  notices: z.array(DigestNotice).default([]),
 });
 export type Digest = z.infer<typeof Digest>;
 
@@ -395,6 +417,13 @@ export function digestPushBody(d: Digest): string {
   const next = d.events.find((e) => !e.allDay);
   if (next && !d.summary) parts.push(`First up: ${next.title}.`);
   if (d.weather?.warning) parts.push(d.weather.warning);
+  const [note, ...more] = d.notices;
+  if (note)
+    parts.push(
+      more.length
+        ? `From email: ${note.text} and ${more.length} more.`
+        : `From email: ${note.text}.`,
+    );
   return parts.join(' ');
 }
 

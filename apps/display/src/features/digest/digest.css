@@ -282,3 +282,32 @@
   animation: none;
   box-shadow: 0 0 0 3px var(--accent);
 }
+
+/* Family heads-up: things from family email that are not on the calendar. */
+.dg-notices {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dg-notices li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.dg-notices li:last-child {
+  border-bottom: 0;
+}
+.dg-notices .pi {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.dg-notices .warn .pi {
+  color: var(--warn);
+}

@@ -177,6 +177,7 @@ draws itself, as the older plugins do.
     { icon: 'trash', text: 'Trash', sub: 'Put it out tonight', tone: 'warn' },   // tone: normal | warn | good
     { text: 'Pasta', countdownTo: '2026-11-07T18:05:00-08:00',                   // the display counts down by itself
       actions: [{ name: 'stop', label: 'Cancel', args: { id: 't1' } }] },        // buttons post to the plugin
+    { section: 'Coming up', text: 'Piano', sub: 'Tuesday · 4 PM' },              // a small heading above each new section
   ],
   empty: 'Shown when there are no lines',
   footer: 'A small line at the bottom',
@@ -197,6 +198,11 @@ that change with the clock), and `plugin.alert { id, key, title, text?, icon?, c
 shows a banner over every screen and Ambient, with a chime when asked, until a button is
 pressed here or a later `plugin.changed` lists the key in `cleared`. Send `display.wake` with an
 alert so a sleeping screen lights up. A plugin that is turned off in Settings shows nothing.
+
+A plugin may also give lines to each person's morning digest: `digest(personId)` returns
+`{ id, text, sub?, icon, tone, personIds }[]` (Family heads-up's "from email, not on the
+calendar"). Every person gets every line (a parent needs the kids' school notes); a person's
+own, by `personIds`, come first.
 
 On the server a plugin answers three optional methods (`apps/server/src/plugins/types.ts`):
 `blocks(name)`, `chip(name)` and `action(name, args)`. Returning `null` shows nothing; returning

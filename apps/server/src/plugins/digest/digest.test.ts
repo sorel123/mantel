@@ -1,5 +1,6 @@
 import {
   DEFAULT_DIGEST_SETTINGS,
+  digestPushBody,
   inQuietHours,
   summariseActivity,
   type CalendarEvent,
@@ -51,6 +52,7 @@ const include = {
   weather: true,
   birthdays: true,
   alerts: true,
+  notices: true,
 };
 
 describe('assembleDigest', () => {
@@ -90,6 +92,42 @@ describe('assembleDigest', () => {
     expect(d.chores.map((c) => c.id)).toEqual(['dishes']);
     expect(d.dinner).toBe('Tacos');
     expect(d.headline).toBe("1 event, 1 chore, tacos for dinner, Grandma's birthday");
+  });
+
+  it('gives everyone the family email notices, their own first', () => {
+    const base = {
+      now: new Date('2026-11-21T15:00:00Z'),
+      timeZone: 'America/Los_Angeles',
+      kind: 'morning' as const,
+      include,
+      events: [],
+      calendars: [],
+      leaveBy: [],
+      chores: [],
+      meals: [],
+      weather: null,
+      alerts: [],
+      notices: [
+        {
+          id: 'a',
+          text: 'Ava: picture day',
+          icon: 'calendar',
+          tone: 'normal' as const,
+          personIds: ['ava'],
+        },
+        { id: 'b', text: 'Food drive', icon: 'box', tone: 'normal' as const, personIds: [] },
+      ],
+    };
+    expect(assembleDigest({ ...base, person: sam }).notices.map((n) => n.id)).toEqual(['a', 'b']);
+    expect(
+      assembleDigest({ ...base, person: { ...sam, id: 'ava' } }).notices.map((n) => n.id),
+    ).toEqual(['a', 'b']);
+    expect(
+      assembleDigest({ ...base, person: sam, include: { ...include, notices: false } }).notices,
+    ).toEqual([]);
+    const d = assembleDigest({ ...base, person: null });
+    expect(d.notices.map((n) => n.id)).toEqual(['a', 'b']);
+    expect(digestPushBody(d)).toContain('From email: Ava: picture day and 1 more.');
   });
 
   it('covers tomorrow in the evening preview, in Tokyo', () => {

@@ -578,6 +578,148 @@ export const feedsManifest: PluginManifest = {
   },
 };
 
+/** The words that keep a message away from Claude and off the wall, unless changed. */
+export const HEADSUP_NEVER_SHOW =
+  'your order, order confirmation, shipped, out for delivery, delivered, tracking number, your package, gift, receipt, invoice, refund, password, amazon';
+
+export const headsupManifest: PluginManifest = {
+  id: 'headsup',
+  name: 'Family heads-up',
+  description:
+    'What is coming up on the calendar, and what school and activity email says that the calendar does not have yet.',
+  category: 'info',
+  step: null,
+  connect: 'fields',
+  optional: true,
+  docs: 'plugin-pack.md',
+  directions: [
+    'Choose what Mantel may read. Only a label: in Gmail make a label called Mantel, then a filter (search options, Create filter) with the school, coaches and clubs in From, for example: @lincoln.k12.mi.us OR coach@example.com OR teamsnap.com OR signupgenius.com. Choose Apply the label Mantel and tick "Also apply filter to matching conversations".',
+    'Your whole inbox: Claude first sees only the sender, subject and first lines of each new message, and reads the rest only when it is about the family’s plans.',
+    'Either way Mantel opens the mail read-only: nothing is marked read, moved or sent, and only the last few weeks are looked at. Mail with a never-show word (order, delivery, gift) is skipped before Claude sees it, and Claude leaves out orders, gifts and surprises.',
+    'Turn on [2-Step Verification](https://myaccount.google.com/signinoptions/twosv), make an [app password](https://myaccount.google.com/apppasswords) named Mantel, paste it below, press Test, then Save.',
+    'Claude (the key from Weather quips) picks out dates, deadlines and things to bring, and checks them against the family calendar. Only what is missing shows up, on this card and in each morning digest. Add puts it on the calendar.',
+  ],
+  fields: [
+    field({
+      key: 'provider',
+      label: 'Mail service',
+      type: 'select',
+      default: 'gmail',
+      options: [
+        { value: 'gmail', label: 'Gmail' },
+        { value: 'icloud', label: 'iCloud Mail' },
+        { value: 'other', label: 'Another (IMAP)' },
+      ],
+    }),
+    field({
+      key: 'address',
+      label: 'Email address',
+      type: 'text',
+      required: true,
+      placeholder: 'you@gmail.com',
+      pattern: { regex: '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$', message: 'Type a whole email address.' },
+    }),
+    field({
+      key: 'appPassword',
+      label: 'App password',
+      type: 'secret',
+      required: true,
+      placeholder: 'abcd efgh ijkl mnop',
+      getItHere: {
+        label: 'Google app passwords',
+        url: 'https://myaccount.google.com/apppasswords',
+      },
+      help: 'Not your normal password: an app password made for Mantel.',
+    }),
+    field({
+      key: 'mode',
+      label: 'What to read',
+      type: 'select',
+      default: 'label',
+      options: [
+        { value: 'label', label: 'Only a label' },
+        { value: 'inbox', label: 'My whole inbox (Claude decides)' },
+      ],
+      help: 'A label keeps everything else away from Mantel. The whole inbox lets Claude judge what matters to the family.',
+    }),
+    field({
+      key: 'folder',
+      label: 'Label to read',
+      type: 'text',
+      default: 'Mantel',
+      placeholder: 'Mantel',
+      help: 'Only mail with this Gmail label (or in this folder) is read. A label inside another is written Family/School.',
+      dependsOn: { key: 'mode', equals: 'label' },
+    }),
+    field({
+      key: 'host',
+      label: 'IMAP server',
+      type: 'text',
+      placeholder: 'imap.fastmail.com',
+      dependsOn: { key: 'provider', equals: 'other' },
+    }),
+    field({
+      key: 'neverShow',
+      label: 'Never show mail with these words',
+      type: 'text',
+      default: HEADSUP_NEVER_SHOW,
+      help: 'Checked in the sender and subject before Claude sees anything. A word also catches longer words that start with it (gift catches gifts). Separate with commas.',
+    }),
+    field({
+      key: 'ahead',
+      label: 'Days of the calendar to show',
+      type: 'number',
+      min: 1,
+      max: 21,
+      default: 7,
+    }),
+    field({
+      key: 'lookBack',
+      label: 'Read mail from the last (days)',
+      type: 'number',
+      min: 1,
+      max: 60,
+      default: 21,
+      advanced: true,
+    }),
+    field({
+      key: 'every',
+      label: 'Check every (minutes)',
+      type: 'number',
+      min: 5,
+      max: 240,
+      default: 15,
+      advanced: true,
+    }),
+    field({
+      key: 'username',
+      label: 'Sign-in name',
+      type: 'text',
+      advanced: true,
+      help: 'Leave empty to sign in with the address above.',
+    }),
+    field({
+      key: 'port',
+      label: 'IMAP port',
+      type: 'number',
+      default: 993,
+      min: 1,
+      max: 65535,
+      advanced: true,
+    }),
+  ],
+  contributes: {
+    todayCard: {
+      name: 'Family heads-up',
+      description: 'Coming up on the calendar, and what email says that it does not have yet.',
+      min: [3, 2],
+      comfort: [4, 3],
+      data: 'card',
+    },
+    events: ['plugin.changed'],
+  },
+};
+
 export const customManifest: PluginManifest = {
   id: 'custom',
   name: 'Your own cards',
@@ -643,6 +785,7 @@ export const pluginPackManifests: PluginManifest[] = [
   skyManifest,
   feedsManifest,
   customManifest,
+  headsupManifest,
 ];
 
 /** A sample card per pack plugin, for previews of a plugin that is off (and for tests). */
@@ -778,6 +921,40 @@ export function pluginPackSamples(now = new Date()): Record<string, PluginBlocks
           sub: 'Local news · 3 h ago',
         },
       ],
+    },
+    headsup: {
+      title: 'Family heads-up',
+      icon: 'mail',
+      lines: [
+        {
+          id: 'n1',
+          section: 'Not on the calendar',
+          icon: 'school',
+          text: 'Bianca: picture day',
+          sub: `${day(4)} · from Lincoln Elementary`,
+          actions: [
+            { name: 'add', label: 'Add', args: { id: 'n1' }, tone: 'primary' },
+            { name: 'done', label: 'Got it', args: { id: 'n1' }, icon: 'check' },
+          ],
+        },
+        {
+          id: 'n2',
+          section: 'Not on the calendar',
+          icon: 'check',
+          text: 'Permission slip for the zoo trip',
+          sub: `Due ${day(2)} · from Ms. Park`,
+          tone: 'warn',
+          actions: [{ name: 'done', label: 'Done', args: { id: 'n2' }, icon: 'check' }],
+        },
+        {
+          section: 'Coming up',
+          icon: 'calendar',
+          text: 'Bianca · Soccer practice',
+          sub: `${day(1)} · 5:30 PM`,
+        },
+        { section: 'Coming up', icon: 'calendar', text: 'Piano lesson', sub: `${day(3)} · 4 PM` },
+      ],
+      footer: 'Read from the Mantel label 10 minutes ago',
     },
     custom: {
       title: 'Around the house',

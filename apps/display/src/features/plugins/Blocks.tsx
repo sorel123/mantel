@@ -9,7 +9,7 @@ import type {
   PluginDial,
   PluginInput,
 } from '@mantel/shared';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useNow } from '../../app/Clock';
 import { useOverlay } from '../../app/overlay';
 import { PluginIcon } from './icons';
@@ -66,14 +66,15 @@ export function BlocksView({
     <button
       key={key}
       type="button"
-      className={`btn${a.tone === 'primary' ? ' primary' : ''}${a.tone === 'warn' ? ' danger' : ''}`}
+      className={`btn${a.tone === 'primary' ? ' primary' : ''}${a.tone === 'warn' ? ' danger' : ''}${a.icon ? ' icon' : ''}`}
       disabled={busy === key}
+      {...(a.icon ? { 'aria-label': a.label, title: a.label } : {})}
       onClick={(e) => {
         e.stopPropagation();
         void run(key, a.name, a.args);
       }}
     >
-      {a.label}
+      {a.icon ? <PluginIcon name={a.icon} /> : a.label}
     </button>
   );
   const warn = blocks.lines.some((l) => l.tone === 'warn');
@@ -95,23 +96,33 @@ export function BlocksView({
         <ul className="pb-lines">
           {blocks.lines.map((l, i) => {
             const key = l.id ?? String(i);
+            const heading = l.section && l.section !== blocks.lines[i - 1]?.section;
             return (
-              <li key={key} data-tone={l.tone}>
-                {l.icon && <PluginIcon name={l.icon} />}
-                <div className="pb-text">
-                  <b>{l.text}</b>
-                  {l.countdownTo ? (
-                    <span className="pb-count">
-                      <Countdown to={l.countdownTo} />
-                    </span>
-                  ) : (
-                    l.sub && <span>{l.sub}</span>
-                  )}
-                </div>
-                {variant !== 'ambient' && l.actions.length > 0 && (
-                  <div className="pb-acts">{l.actions.map((a, j) => button(a, `${key}:${j}`))}</div>
+              <Fragment key={key}>
+                {heading && (
+                  <li className="pb-section" aria-hidden={variant === 'ambient'}>
+                    {l.section}
+                  </li>
                 )}
-              </li>
+                <li data-tone={l.tone} data-sectioned={l.section ? '' : undefined}>
+                  {l.icon && <PluginIcon name={l.icon} />}
+                  <div className="pb-text">
+                    <b>{l.text}</b>
+                    {l.countdownTo ? (
+                      <span className="pb-count">
+                        <Countdown to={l.countdownTo} />
+                      </span>
+                    ) : (
+                      l.sub && <span>{l.sub}</span>
+                    )}
+                  </div>
+                  {variant !== 'ambient' && l.actions.length > 0 && (
+                    <div className="pb-acts">
+                      {l.actions.map((a, j) => button(a, `${key}:${j}`))}
+                    </div>
+                  )}
+                </li>
+              </Fragment>
             );
           })}
         </ul>
