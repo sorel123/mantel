@@ -38,6 +38,8 @@ const ORDER = [
   'sports',
   'qotd',
   'sky',
+  'feeds',
+  'custom',
   'housestatus',
   'trash',
   'timers',

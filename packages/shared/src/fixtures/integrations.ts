@@ -528,6 +528,8 @@ export function integrationStatuses(now = new Date()): IntegrationStatus[] {
     { ...base('habits'), state: 'connected', summary: '3 habits, 1 due today' },
     { ...base('qotd'), state: 'connected', summary: '365 questions, kid-friendly' },
     { ...base('sky'), state: 'connected', summary: 'Sunrise 7:32 AM, sunset 5:08 PM' },
+    { ...base('feeds'), state: 'connected', summary: '2 sample feeds' },
+    { ...base('custom'), state: 'connected', summary: '2 sample values' },
     {
       ...base('immich'),
       state: 'connected',

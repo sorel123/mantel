@@ -37,6 +37,8 @@ import { pollPlugin } from './poll/index.js';
 import { qotdPlugin } from './qotd/index.js';
 import { schoolPlugin } from './school/index.js';
 import { skyPlugin } from './sky/index.js';
+import { feedsPlugin } from './feeds/index.js';
+import { customPlugin } from './custom/index.js';
 import { sportsPlugin } from './sports/index.js';
 import { WeatherService } from './weather-service.js';
 import { weatherPlugin } from './weather/index.js';
@@ -139,6 +141,8 @@ export function packPlugins(deps: PackDeps = {}): Plugin[] {
     habitsPlugin(deps),
     qotdPlugin(deps),
     skyPlugin(deps),
+    feedsPlugin(deps),
+    customPlugin(deps),
   ];
 }
 
@@ -169,6 +173,8 @@ export { manifest as houseStatusManifest } from './housestatus/manifest.js';
 export { manifest as habitsManifest } from './habits/manifest.js';
 export { manifest as qotdManifest } from './qotd/manifest.js';
 export { manifest as skyManifest } from './sky/manifest.js';
+export { manifest as feedsManifest } from './feeds/manifest.js';
+export { manifest as customManifest } from './custom/manifest.js';
 export { manifest as remindersManifest } from './reminders/manifest.js';
 export { manifest as todoistManifest } from './todoist/manifest.js';
 export { manifest as haTodoManifest } from './ha-todo/manifest.js';

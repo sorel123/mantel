@@ -64,6 +64,8 @@ const PACK = [
   'habits',
   'qotd',
   'sky',
+  'feeds',
+  'custom',
 ];
 
 /** The left nav, in groups. Ids double as URL hashes (`/settings#calendars`). */

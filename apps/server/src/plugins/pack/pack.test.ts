@@ -29,7 +29,16 @@ import {
   type SchoolData,
 } from '../school/index.js';
 import { moonPhase, seasons, skyPlugin, sunTimes } from '../sky/index.js';
-import { gameFrom, parseTeams, pickGame, sportsPlugin } from '../sports/index.js';
+import {
+  espnTeams,
+  gameFrom,
+  parseTeams,
+  pickGame,
+  pickGames,
+  sportsPlugin,
+} from '../sports/index.js';
+import { ago, feedsPlugin, firstLine, parseFeedXml } from '../feeds/index.js';
+import { customPlugin, readLink, valueAt } from '../custom/index.js';
 import type { Plugin } from '../types.js';
 import { parseClock } from './util.js';
 
@@ -281,6 +290,35 @@ describe('sports', () => {
     expect(lost.result).toBe('Lost');
     expect(pickGame([lost, next, live], new Date('2026-11-22T19:00Z'))).toBe(live);
     expect(pickGame([lost, next], new Date('2026-11-22T19:00Z'))).toBe(next);
+    // Last result from the past week and the next game; the live game alone while it is on.
+    expect(pickGames([lost, next], new Date('2026-11-20T19:00Z'))).toEqual([lost, next]);
+    expect(pickGames([lost, next], new Date('2026-11-27T19:00Z'))).toEqual([next]);
+    expect(pickGames([lost, next, live], new Date('2026-11-22T19:00Z'))).toEqual([live]);
+    expect(pickGames([lost, next], new Date('2026-11-20T19:00Z'), false)).toEqual([next]);
+  });
+
+  it('lists a league’s teams from ESPN for the picker (soccer by id)', async () => {
+    const body = (teams: object[]) =>
+      new Response(JSON.stringify({ sports: [{ leagues: [{ teams }] }] }));
+    const nfl = vi.fn(async (_url: string) =>
+      body([
+        { team: { id: '8', abbreviation: 'DET', displayName: 'Detroit Lions' } },
+        { team: { id: '3', abbreviation: 'CHI', displayName: 'Chicago Bears' } },
+      ]),
+    );
+    expect(await espnTeams(nfl as unknown as typeof fetch, 'nfl')).toEqual([
+      { value: 'chi', label: 'Chicago Bears' },
+      { value: 'det', label: 'Detroit Lions' },
+    ]);
+    expect(nfl.mock.calls[0]![0]).toBe(
+      'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams?limit=500',
+    );
+    const soccer = vi.fn(async () =>
+      body([{ team: { id: '359', abbreviation: 'ARS', displayName: 'Arsenal' } }]),
+    );
+    expect(await espnTeams(soccer as unknown as typeof fetch, 'eng.1')).toEqual([
+      { value: '359', label: 'Arsenal' },
+    ]);
   });
 
   it('fetches each team from ESPN and sends a banner for a final', async () => {
@@ -320,8 +358,130 @@ describe('sports', () => {
       {},
       new Date(2026, 10, 22, 15, 0),
     );
-    expect((await blocks())!.lines).toHaveLength(3);
+    // The live game alone for the Lions; last result and next game for the other two.
+    expect((await blocks())!.lines.map((l) => l.text)).toEqual([
+      'Lions 24, Packers 17',
+      'Pistons 112, Knicks 104',
+      'Pistons at Bulls',
+      'Red Wings 2, Bruins 3',
+      'Red Wings vs Maple Leafs',
+    ]);
     expect(PluginChip.parse(await plugin.chip!('chip')).text).toBe('DET 24–17 GB');
+  });
+});
+
+describe('news feeds', () => {
+  const rss = `<?xml version="1.0"?><rss><channel><title>Town News</title>
+    <item><title>Older story about the park</title><link>https://t/1</link><pubDate>Sat, 05 Dec 2026 10:00:00 GMT</pubDate></item>
+    <item><title><![CDATA[Snow &amp; ice Tuesday]]></title><link>https://t/2</link><pubDate>Sat, 05 Dec 2026 14:00:00 GMT</pubDate><description>&lt;p&gt;Plows are ready. More later.&lt;/p&gt;</description></item>
+  </channel></rss>`;
+  const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title>
+    <entry><title>Hello</title><link href="https://b/1"/><updated>2026-12-04T12:00:00Z</updated><summary>Hi there</summary></entry></feed>`;
+
+  it('reads RSS and Atom, newest first, with entities and CDATA', () => {
+    const r = parseFeedXml(rss);
+    expect(r.title).toBe('Town News');
+    expect(r.items.map((i) => i.title)).toEqual([
+      'Snow & ice Tuesday',
+      'Older story about the park',
+    ]);
+    expect(r.items[0]!.summary).toBe('Plows are ready. More later.');
+    const a = parseFeedXml(atom);
+    expect(a.items[0]).toMatchObject({ title: 'Hello', link: 'https://b/1', summary: 'Hi there' });
+    expect(ago('2026-12-05T13:00:00Z', new Date('2026-12-05T15:00:00Z'))).toBe('2 h ago');
+    expect(
+      firstLine('A first sentence that is long enough to keep. Then ' + 'x '.repeat(80), 60),
+    ).toBe('A first sentence that is long enough to keep.');
+  });
+
+  it('draws the card from the feeds and previews a new one', async () => {
+    const fetcher = vi.fn(async () => new Response(rss));
+    const { blocks, plugin } = setup(
+      () => feedsPlugin({ fetch: fetcher as unknown as typeof fetch }),
+      { feeds: 'https://t/feed.xml', perFeed: 1, summaries: true },
+      new Date('2026-12-05T15:00:00Z'),
+    );
+    await vi.waitFor(async () => expect((await blocks())!.lines).toHaveLength(1));
+    const card = PluginBlocks.parse(await blocks());
+    expect(card.title).toBe('Town News');
+    expect(card.lines[0]).toMatchObject({
+      text: 'Snow & ice Tuesday',
+      sub: 'Plows are ready. More later. · 1 h ago',
+    });
+    const preview = PluginBlocks.parse(
+      await plugin.preview!({ feeds: 'Town https://t/feed.xml', perFeed: 2 }, 'card'),
+    );
+    expect(preview.title).toBe('Town');
+    expect(preview.lines).toHaveLength(2);
+  });
+
+  it('says when a link is a web page, not a feed', async () => {
+    const fetcher = vi.fn(async () => new Response('<html><body>hi</body></html>'));
+    const plugin = feedsPlugin({ fetch: fetcher as unknown as typeof fetch });
+    const r = await plugin.test({ feeds: 'https://example.com' }, {});
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/web page, not a feed/);
+  });
+});
+
+describe('your own cards', () => {
+  it('finds a value by its path and reads plain text', async () => {
+    expect(valueAt({ main: { temp: 72.46 } }, 'main.temp')).toBe(72.46);
+    expect(valueAt({ items: [{ name: 'A' }] }, 'items[0].name')).toBe('A');
+    expect(valueAt({ items: [{ name: 'A' }] }, 'items.0.name')).toBe('A');
+    const json = vi.fn(async () => new Response(JSON.stringify({ main: { temp: 72.46 } })));
+    expect(
+      await readLink(json as unknown as typeof fetch, {
+        label: 'Pool',
+        url: 'https://p',
+        path: 'main.temp',
+        unit: '°F',
+      }),
+    ).toBe('72.5');
+    const text = vi.fn(async () => new Response('\n  Garage closed \nmore'));
+    expect(
+      await readLink(text as unknown as typeof fetch, {
+        label: 'G',
+        url: 'https://g',
+        path: '',
+        unit: '',
+      }),
+    ).toBe('Garage closed');
+    await expect(
+      readLink(json as unknown as typeof fetch, {
+        label: 'P',
+        url: 'https://p',
+        path: 'nope',
+        unit: '',
+      }),
+    ).rejects.toThrow(/Nothing at “nope”/);
+  });
+
+  it('shows link values and pushed cards, which expire and clear', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ temp: 82 })));
+    const t = new Date('2026-12-05T15:00:00Z');
+    const { blocks, plugin, alerts, set } = setup(
+      () => customPlugin({ fetch: fetcher as unknown as typeof fetch }),
+      { links: 'Pool | https://pool/api | temp | °F' },
+      t,
+    );
+    await vi.waitFor(async () => expect((await blocks())!.lines[0]!.text).toBe('82°F'));
+    await plugin.action!('push', {
+      key: 'dishwasher',
+      text: 'Dishwasher is done',
+      minutes: 30,
+      banner: true,
+    });
+    const card = PluginBlocks.parse(await blocks());
+    expect(card.lines.map((l) => l.text)).toEqual(['Dishwasher is done', '82°F']);
+    expect(card.lines[0]!.actions[0]).toMatchObject({ name: 'clear', args: { key: 'dishwasher' } });
+    expect(alerts()[0]!.payload).toMatchObject({ title: 'Dishwasher is done', chime: true });
+    set(new Date(t.getTime() + 31 * 60_000));
+    expect((await blocks())!.lines.map((l) => l.text)).toEqual(['82°F']);
+    await plugin.action!('push', { key: 'mail', text: 'Mail is here' });
+    await plugin.action!('clear', { key: 'mail' });
+    expect((await blocks())!.lines).toHaveLength(1);
+    await expect(plugin.action!('push', { key: 'Bad key', text: 'x' })).rejects.toThrow();
   });
 });
 

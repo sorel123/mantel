@@ -43,6 +43,11 @@ export interface Plugin extends PluginRuntime<ProviderContext> {
    * announcing anything: Settings' live preview while someone types.
    */
   preview?(config: IntegrationConfig, name: string): Blocks | Promise<Blocks>;
+  /** Choices a setup row offers (Sports: the teams of league `q`). Throw an HttpError when it cannot. */
+  options?(
+    name: string,
+    q: string,
+  ): Promise<Array<{ value: string; label: string }>> | Array<{ value: string; label: string }>;
   /** The dock chip, by name. Null hides it (or shows the manifest's `idle` chip). */
   chip?(name: string): Chip | Promise<Chip>;
   /** A button was pressed on a card, sheet or banner. Throw an HttpError for a bad request. */

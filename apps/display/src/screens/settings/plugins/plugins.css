@@ -286,3 +286,11 @@
 .plg-caption.draft {
   color: var(--accent);
 }
+.rows-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rows-unit {
+  flex: 0 1 120px;
+}
