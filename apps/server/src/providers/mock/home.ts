@@ -352,6 +352,12 @@ export function mockHome(ctx: ProviderContext): HomeProvider {
         expiresAt: new Date(ctx.now().getTime() + 120_000).toISOString(),
       };
     },
+    async webrtcConfig(entityId) {
+      guard();
+      if (!state.entities.some((e) => e.id === entityId && e.kind === 'camera'))
+        throw notFound(`camera ${entityId}`);
+      return { iceServers: [] };
+    },
     async webrtcCandidate(_entityId, session) {
       guard();
       if (session !== webrtcSession) throw notFound('live view');

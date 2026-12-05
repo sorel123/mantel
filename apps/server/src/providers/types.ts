@@ -151,6 +151,8 @@ export interface HomeProvider {
   cameraStream(entityId: string, signal: AbortSignal): Promise<HomeBytes | null>;
   /** Live video over WebRTC through the server (v3 H). Refuses cameras not on the allow-list. */
   webrtcOffer(entityId: string, offer: string): Promise<ResponseOf<'cameraWebrtcOffer'>>;
+  /** ICE servers (and data channel) Home Assistant wants the display to use for this camera. */
+  webrtcConfig(entityId: string): Promise<ResponseOf<'cameraWebrtcConfig'>>;
   webrtcCandidate(
     entityId: string,
     session: string,

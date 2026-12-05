@@ -9,6 +9,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import type {
+  WebRtcConfigResponse,
+  WebRtcIceServer,
   WebRtcCandidate,
   WebRtcCandidatesResponse,
   WebRtcOfferResponse,
@@ -22,7 +24,10 @@ export type WebRtcClient = Pick<HaClient, 'subscribe' | 'request'>;
 export interface WebRtcOptions {
   /** Every session ends after this long. */
   maxSeconds: number;
-  /** How long Home Assistant has to answer an offer. */
+  /**
+   * How long Home Assistant has to answer an offer. Ring wakes the camera through its cloud
+   * before answering, which can take ten seconds or more; HA's own player waits 20.
+   */
   answerTimeoutMs?: number;
   /** After the answer, wait this long for the first candidates so most arrive in one reply. */
   settleMs?: number;
@@ -57,8 +62,31 @@ export function toCandidate(raw: unknown): WebRtcCandidate | null {
   };
 }
 
+/** HA's `RTCConfiguration.iceServers`, kept to entries a browser will take. */
+export function toIceServers(raw: unknown): WebRtcIceServer[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WebRtcIceServer[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const urls = Array.isArray(r.urls)
+      ? r.urls.filter((u): u is string => typeof u === 'string' && u.length > 0)
+      : typeof r.urls === 'string' && r.urls
+        ? r.urls
+        : null;
+    if (!urls || (Array.isArray(urls) && !urls.length)) continue;
+    out.push({
+      urls,
+      ...(typeof r.username === 'string' ? { username: r.username } : {}),
+      ...(typeof r.credential === 'string' ? { credential: r.credential } : {}),
+    });
+  }
+  return out;
+}
+
 export class WebRtcSessions {
   private current: Session | null = null;
+  private readonly configs = new Map<string, { at: number; value: WebRtcConfigResponse }>();
 
   constructor(
     private readonly client: WebRtcClient,
@@ -69,6 +97,32 @@ export class WebRtcSessions {
   get active(): { id: string; entityId: string } | null {
     const s = this.current;
     return s && !s.closed ? { id: s.id, entityId: s.entityId } : null;
+  }
+
+  /**
+   * `camera/webrtc/get_client_config`: the STUN/TURN servers (and data channel) HA's own
+   * player uses for this camera. Cached for ten minutes; an error gives the browser defaults,
+   * so an older Home Assistant still gets to try.
+   */
+  async config(entityId: string): Promise<WebRtcConfigResponse> {
+    const hit = this.configs.get(entityId);
+    if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
+    try {
+      const res = (await this.client.request({
+        type: 'camera/webrtc/get_client_config',
+        entity_id: entityId,
+      })) as Record<string, unknown> | null;
+      const conf = (res?.configuration ?? {}) as Record<string, unknown>;
+      const value: WebRtcConfigResponse = {
+        iceServers: toIceServers(conf.iceServers ?? conf.ice_servers),
+        ...(typeof res?.dataChannel === 'string' ? { dataChannel: res.dataChannel } : {}),
+      };
+      this.configs.set(entityId, { at: Date.now(), value });
+      return value;
+    } catch (err) {
+      log.debug('home: no WebRTC client config', { entityId, err: String(err) });
+      return { iceServers: [] };
+    }
   }
 
   async offer(entityId: string, sdp: string): Promise<WebRtcOfferResponse> {
@@ -155,7 +209,7 @@ export class WebRtcSessions {
     const waited = setTimeout(() => {
       session.error ??= 'Home Assistant did not answer the live-video offer in time';
       session.close();
-    }, this.opts.answerTimeoutMs ?? 8000);
+    }, this.opts.answerTimeoutMs ?? 20_000);
     let sdpAnswer: string;
     try {
       sdpAnswer = await answer;

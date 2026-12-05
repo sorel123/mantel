@@ -94,6 +94,7 @@ import {
   WebRtcCandidatesResponse,
   WebRtcOfferRequest,
   WebRtcOfferResponse,
+  WebRtcConfigResponse,
   WebRtcOk,
 } from './home-webrtc.js';
 import {
@@ -604,6 +605,15 @@ export const routes = {
     query: NoQuery,
     body: WebRtcOfferRequest,
     response: WebRtcOfferResponse,
+    auth: true,
+  }),
+  /** ICE servers and data channel for a camera's live video, asked before the offer. */
+  cameraWebrtcConfig: route({
+    method: 'GET',
+    path: '/home/cameras/:id/webrtc/config',
+    query: NoQuery,
+    body: NoBody,
+    response: WebRtcConfigResponse,
     auth: true,
   }),
   cameraWebrtcCandidate: route({

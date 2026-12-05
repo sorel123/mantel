@@ -37,6 +37,26 @@ export const WebRtcCandidatesResponse = z.object({
 export type WebRtcCandidatesResponse = z.infer<typeof WebRtcCandidatesResponse>;
 export const WebRtcOk = z.object({ ok: z.literal(true) });
 
+/** One STUN or TURN server, as `RTCIceServer`. */
+export const WebRtcIceServer = z.object({
+  urls: z.union([z.string(), z.array(z.string())]),
+  username: z.string().optional(),
+  credential: z.string().optional(),
+});
+export type WebRtcIceServer = z.infer<typeof WebRtcIceServer>;
+
+/**
+ * How the display should set up its peer connection for one camera, from Home Assistant's
+ * `camera/webrtc/get_client_config` (the same call HA's own player makes first). Empty when
+ * HA has none to give, in which case the browser's defaults are used.
+ */
+export const WebRtcConfigResponse = z.object({
+  iceServers: z.array(WebRtcIceServer),
+  /** Some cameras (Nest) only stream once the offer carries a data channel with this label. */
+  dataChannel: z.string().optional(),
+});
+export type WebRtcConfigResponse = z.infer<typeof WebRtcConfigResponse>;
+
 /**
  * What mock mode answers: not a usable description, so the display's WebRTC attempt fails
  * at once and the live view falls back to the MJPEG stream, as it would with an older

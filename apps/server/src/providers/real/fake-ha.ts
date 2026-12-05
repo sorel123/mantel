@@ -166,6 +166,19 @@ export class FakeHa {
           });
           return;
         }
+        case 'camera/webrtc/get_client_config':
+          if (this.webrtc === 'unsupported')
+            return ws.send(
+              JSON.stringify({
+                id: msg.id,
+                type: 'result',
+                success: false,
+                error: { code: 'unknown_command', message: 'Unknown command.' },
+              }),
+            );
+          return ok({
+            configuration: { iceServers: [{ urls: ['stun:stun.home-assistant.io:3478'] }] },
+          });
         case 'camera/webrtc/candidate':
           this.webrtcCandidates.push(msg);
           return ok();

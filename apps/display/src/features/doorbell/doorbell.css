@@ -154,3 +154,33 @@
 .doorbell-video.connecting img {
   filter: saturate(0.7);
 }
+/* Ring and other cameras whose still is a recording: say so over the picture. */
+.doorbell-live.old {
+  background: rgba(0, 0, 0, 0.62);
+}
+.doorbell-video.connecting.recording img,
+.doorbell-video.failed img {
+  filter: saturate(0.6) brightness(0.7);
+}
+.doorbell-note {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.doorbell-note strong {
+  font-size: 16px;
+}
+.doorbell-why {
+  font-size: 12.5px;
+  opacity: 0.75;
+}
