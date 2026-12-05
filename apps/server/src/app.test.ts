@@ -197,6 +197,7 @@ describe('settings-first server (real mode, fresh data dir)', () => {
         'reminders',
         'todoist',
         'ha-todo',
+        'ring',
       ].sort(),
     );
     const { integrations } = await json(await r('GET', '/integrations', undefined, auth));

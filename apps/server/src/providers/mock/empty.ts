@@ -51,5 +51,16 @@ export function emptyProviders(base: Providers): Providers {
       rewards: async () => ({ rewards: [] }),
       routines: async () => ({ routines: [] }),
     },
+    ring: {
+      ...base.ring,
+      status: async () => ({
+        ...(await base.ring.status()),
+        configured: false,
+        linked: false,
+        account: null,
+        devices: [],
+        problem: 'Ring is not set up in Settings.',
+      }),
+    },
   };
 }

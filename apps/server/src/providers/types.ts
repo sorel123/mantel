@@ -201,10 +201,41 @@ export interface ListsProvider {
   sync?: ListSyncService;
 }
 
+/** Bytes plus the headers Ring sent with them (`X-Media-Timestamp`, `X-Media-Length`). */
+export interface RingBytes extends HomeBytes {
+  headers?: Record<string, string>;
+}
+
+/** Ring's developer API (Partner API, private app): timeline, events, clips and live video. */
+export interface RingProvider {
+  status(): Promise<ResponseOf<'ringStatus'>>;
+  events(deviceId: string, from: number, to: number): Promise<ResponseOf<'ringEvents'>>;
+  /** null when Ring has no footage then. */
+  clip(
+    deviceId: string,
+    start: number,
+    duration: number,
+    signal: AbortSignal,
+  ): Promise<RingBytes | null>;
+  snapshot(deviceId: string, at?: number): Promise<RingBytes | null>;
+  liveOffer(deviceId: string, offer: string): Promise<ResponseOf<'ringLiveOffer'>>;
+  liveClose(deviceId: string, session: string): Promise<void>;
+  /* ---- what Ring's servers and the Ring app call (outside the contract) ---- */
+  /** One-way linking: Ring POSTs the authorization code here, before sending the browser on. */
+  tokenExchange(code: string, clientId: string): Promise<void>;
+  /** Does this `nonce` (from the Account Link URL) match a token waiting to be claimed? */
+  linkPending(nonce: string, time: string): boolean;
+  /** The PIN was right: claim the tokens and tell Ring the link is complete. */
+  linkConfirm(nonce: string, time: string): Promise<void>;
+  /** A webhook from Ring. False when the signature is wrong. */
+  webhook(raw: string, signature: string | undefined): Promise<boolean>;
+}
+
 export interface Providers {
   calendar: CalendarProvider;
   weather: WeatherProvider;
   photos: PhotoProvider;
   home: HomeProvider;
   lists: ListsProvider;
+  ring: RingProvider;
 }

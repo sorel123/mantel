@@ -6,6 +6,8 @@ import { mockLists } from './lists.js';
 import { mockPhotos } from './photos.js';
 import { mockWeather } from './weather.js';
 
+import { mockRing } from './ring.js';
+
 export function mockProviders(ctx: ProviderContext): Providers {
   const providers: Providers = {
     calendar: mockCalendar(ctx),
@@ -13,6 +15,7 @@ export function mockProviders(ctx: ProviderContext): Providers {
     photos: mockPhotos(ctx),
     home: mockHome(ctx),
     lists: mockLists(ctx),
+    ring: mockRing(ctx),
   };
   return ctx.config.MOCK_EMPTY ? emptyProviders(providers) : providers;
 }

@@ -15,6 +15,7 @@ import {
 } from './store';
 import { cameraUrl } from './urls';
 import { playWebRtc, webRtcAvailable, webRtcDeadline } from './webrtc';
+import { openTimeline, playRingLive, ringDeviceFor, useRing } from '../ring';
 
 export { openLive, closeLive, rememberCameraNames, showsRecording } from './store';
 export { liveFrame, useLiveFrames } from './frames';
@@ -98,6 +99,10 @@ function clock(at: number): string {
 
 function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
   const recording = showsRecording(view.cameraId);
+  // With Ring's developer API linked: scroll back, and optionally Ring's own live video.
+  const ring = useRing();
+  const ringDevice = ringDeviceFor(ring, { id: view.cameraId, name: view.name });
+  const viaRing = ring?.liveVia === 'ring' && ringDevice !== null;
   const [now, setNow] = useState(() => Date.now());
   const [mode, setMode] = useState<Mode>(() =>
     webRtcAvailable() ? 'connecting' : recording ? 'failed' : 'mjpeg',
@@ -146,8 +151,12 @@ function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
       ctl.abort();
       setMode((m) => (m === 'connecting' ? (recording ? 'failed' : 'mjpeg') : m));
     }, webRtcDeadline(recording));
+    const play = (): Promise<() => void> =>
+      viaRing && ringDevice
+        ? playRingLive(ringDevice.id, el, ctl.signal, () => giveUp()).then((r) => r.stop)
+        : playWebRtc(view.cameraId, el, ctl.signal, () => giveUp());
     const start = () =>
-      playWebRtc(view.cameraId, el, ctl.signal, () => giveUp())
+      play()
         .then((s) => {
           clearTimeout(deadline);
           if (ctl.signal.aborted) return s();
@@ -179,7 +188,7 @@ function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
       stop?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.cameraId, view.seq, leaving, attempt]);
+  }, [view.cameraId, view.seq, leaving, attempt, viaRing]);
 
   // Some cameras have no MJPEG stream; refresh stills instead. Ring's stills never change.
   useEffect(() => {
@@ -293,6 +302,16 @@ function LivePopover({ view, leaving }: { view: LiveView; leaving: boolean }) {
               }}
             >
               {muted ? 'Sound on' : 'Mute'}
+            </button>
+          )}
+          {ringDevice && (
+            <button
+              onClick={() => {
+                closeLive();
+                openTimeline(ringDevice.id, Date.now() - (doorbell ? 30_000 : 2 * 60_000));
+              }}
+            >
+              Scroll back
             </button>
           )}
           {mode === 'failed' && webRtcAvailable() ? (
