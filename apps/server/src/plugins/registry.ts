@@ -370,6 +370,28 @@ export class PluginRegistry {
     return out === null ? null : PluginBlocksSchema.parse(out);
   }
 
+  /**
+   * The blocks drawn from typed values merged over the saved ones, for Settings' live preview.
+   * Null when the plugin cannot preview; a value that does not validate answers 400.
+   */
+  async preview(
+    idRaw: string,
+    name: string,
+    typed: IntegrationConfig,
+  ): Promise<PluginBlocks | null> {
+    const plugin = this.get(idRaw);
+    if (!plugin.preview) return null;
+    const id = plugin.manifest.id;
+    const config = { ...this.values(id).config };
+    for (const [k, v] of Object.entries(typed)) {
+      if (!plugin.manifest.fields.some((f) => f.key === k && !isSecret(f))) continue;
+      if (v === null || v === '') delete config[k];
+      else config[k] = v;
+    }
+    const out = await plugin.preview(config, name);
+    return out ? PluginBlocksSchema.parse(out) : null;
+  }
+
   async chip(idRaw: string, name: string): Promise<PluginChip | null> {
     const plugin = this.shown(idRaw);
     if (!plugin) return null;

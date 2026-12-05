@@ -7,6 +7,7 @@ import {
   cardMin,
   findSpot,
   type TodayCard,
+  type IntegrationConfig,
   type IntegrationStatus,
   type PluginBlocks,
   type PluginCardKind,
@@ -15,7 +16,7 @@ import {
   PluginBlocks as PluginBlocksSchema,
 } from '@mantel/shared';
 import { pluginBlocks as legacySamples, pluginPackSamples } from '@mantel/shared/fixtures';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { OverlayProvider } from '../../../app/overlay';
 import { api } from '../../../lib/api';
 import { previewUrl } from '../../../lib/preview';
@@ -168,6 +169,8 @@ function PluginTile({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [setup, setSetup] = useState(false);
+  // What the setup form holds before Save, drawn as the card would look.
+  const [draft, setDraft] = useState<IntegrationConfig | null>(null);
   const fields = manifest.fields.filter((f) => !f.readOnly);
   const fallback = sample(manifest.id);
 
@@ -214,9 +217,30 @@ function PluginTile({
     });
   };
 
+  const preview = (
+    <div className="plg-preview" aria-label={`${manifest.name} preview`}>
+      {setup && draft && card ? (
+        <Draft id={manifest.id} name={card.data} config={draft} fallback={fallback} />
+      ) : enabled && card ? (
+        <Live id={manifest.id} name={card.data} fallback={fallback} />
+      ) : fallback ? (
+        <Frozen id={manifest.id} blocks={fallback} />
+      ) : null}
+      {!enabled && !(setup && draft) && <span className="plg-sample">Sample</span>}
+    </div>
+  );
+  const side = (
+    <>
+      <p className={`plg-caption${draft ? ' draft' : ''}`}>
+        {draft ? 'Preview, not saved yet' : 'On the wall now'}
+      </p>
+      {preview}
+    </>
+  );
+
   return (
     <article
-      className={`plg-tile card inset${enabled ? '' : ' off'}`}
+      className={`plg-tile card inset${enabled ? '' : ' off'}${setup ? ' open' : ''}`}
       aria-label={manifest.name}
       data-plugin={manifest.id}
     >
@@ -244,14 +268,7 @@ function PluginTile({
           : manifest.description}
       </p>
 
-      <div className="plg-preview" aria-label={`${manifest.name} preview`}>
-        {enabled && card ? (
-          <Live id={manifest.id} name={card.data} fallback={fallback} />
-        ) : fallback ? (
-          <Frozen id={manifest.id} blocks={fallback} />
-        ) : null}
-        {!enabled && <span className="plg-sample">Sample</span>}
-      </div>
+      {!setup && preview}
 
       {note && (
         <p className={`plg-note${note.ok ? '' : ' bad'}`} role="status">
@@ -276,15 +293,27 @@ function PluginTile({
             type="button"
             className="set-btn quiet"
             aria-expanded={setup}
-            onClick={() => setSetup((s) => !s)}
+            onClick={() => {
+              setSetup((s) => !s);
+              setDraft(null);
+            }}
           >
             {setup ? 'Done' : state === 'not_set_up' ? 'Set up' : 'Settings'}
           </button>
         )}
       </div>
       {setup && (
-        <div className="plg-setup">
-          <IntegrationCard manifest={manifest} status={status} onStatus={onStatus} open />
+        <div className="plg-split">
+          <div className="plg-side">{side}</div>
+          <div className="plg-setup">
+            <IntegrationCard
+              manifest={manifest}
+              status={status}
+              onStatus={onStatus}
+              onDraft={setDraft}
+              open
+            />
+          </div>
         </div>
       )}
     </article>
@@ -349,6 +378,41 @@ function Live({ id, name, fallback }: { id: string; name: string; fallback: Plug
   ) : (
     <p className="pb-empty">Nothing to show yet.</p>
   );
+}
+
+/** The card drawn from the values in the setup form, a moment after typing stops. */
+function Draft({
+  id,
+  name,
+  config,
+  fallback,
+}: {
+  id: string;
+  name: string;
+  config: IntegrationConfig;
+  fallback: PluginBlocks | null;
+}) {
+  const [blocks, setBlocks] = useState<PluginBlocks | null | undefined>(undefined);
+  const key = JSON.stringify(config);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => {
+      api
+        .call('pluginPreview', {
+          params: { id, name },
+          body: { config: JSON.parse(key) as IntegrationConfig },
+        })
+        .then((r) => live && setBlocks(r.blocks))
+        .catch(() => live && setBlocks(null));
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [id, name, key]);
+  if (blocks) return <Frozen id={id} blocks={blocks} />;
+  // No preview from this plugin (or not yet): the saved card stands in.
+  return <Live id={id} name={name} fallback={fallback} />;
 }
 
 /** A sample that cannot be pressed. */

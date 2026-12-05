@@ -4,6 +4,8 @@
  * chip and a morning banner on the day.
  */
 import {
+  parseBirthday,
+  type Birthday,
   addDays,
   startOfDay,
   type IntegrationConfig,
@@ -28,55 +30,13 @@ import {
 import type { Plugin, PluginStatusFields } from '../types.js';
 import { manifest } from './manifest.js';
 
-export interface Birthday {
-  name: string;
-  month: number; // 1-12
-  day: number;
-  year: number | null;
-  kind: 'birthday' | 'anniversary';
-}
+export { parseBirthday, type Birthday };
 
 export interface Upcoming extends Birthday {
   date: Date;
   days: number;
   /** Age they turn, or years married. */
   years: number | null;
-}
-
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-
-/** "Mia 2015-03-14", "Grandma 03-02", "Rose 3/2/1950", "Mom and Dad anniversary 2010-06-12", "Leo Mar 9". */
-export function parseBirthday(text: string): Birthday | null {
-  let rest = text.trim();
-  let year: number | null = null;
-  let month = 0;
-  let day = 0;
-  const iso = /(\d{4})-(\d{1,2})-(\d{1,2})\s*$/.exec(rest);
-  const md = /(?:^|\s)(\d{1,2})[-/](\d{1,2})(?:[-/](\d{4}))?\s*$/.exec(rest);
-  const word = /(?:^|\s)([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?\s*$/i.exec(rest);
-  if (iso) {
-    [year, month, day] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-    rest = rest.slice(0, iso.index);
-  } else if (md) {
-    [month, day] = [Number(md[1]), Number(md[2])];
-    year = md[3] ? Number(md[3]) : null;
-    rest = rest.slice(0, md.index);
-  } else if (word && MONTHS.includes(word[1]!.toLowerCase())) {
-    month = MONTHS.indexOf(word[1]!.toLowerCase()) + 1;
-    day = Number(word[2]);
-    year = word[3] ? Number(word[3]) : null;
-    rest = rest.slice(0, word.index);
-  } else return null;
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  rest = rest.replace(/[:,-]\s*$/, '').trim();
-  const anniversary = /\banniversary\b/i.test(rest);
-  const name = rest
-    .replace(/[’']s\s+(birthday|anniversary)\b/i, '')
-    .replace(/\b(birthday|anniversary)\b/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!name) return null;
-  return { name, month, day, year, kind: anniversary ? 'anniversary' : 'birthday' };
 }
 
 /** The next time this date comes round on or after today (Feb 29 is Feb 28 in other years). */
@@ -179,18 +139,18 @@ export function birthdaysPlugin(deps: PackDeps = {}): Plugin {
   const alerts = new AlertOnce(() => ctx, 'birthdays');
   const now = () => ctx?.now() ?? new Date();
 
-  const typed = () => entries(config.list).flatMap((t) => parseBirthday(t) ?? []);
-  const all = (): Birthday[] => {
-    const own = typed();
-    const list = !own.length && deps.mock && !config.list ? mockBirthdays(now()) : own;
+  const typed = (c = config) => entries(c.list).flatMap((t) => parseBirthday(t) ?? []);
+  const all = (c = config): Birthday[] => {
+    const own = typed(c);
+    const list = !own.length && deps.mock && !c.list ? mockBirthdays(now()) : own;
     const names = new Set(list.map((b) => `${b.name.toLowerCase()}|${b.month}|${b.day}`));
     return [
       ...list,
       ...found.filter((b) => !names.has(`${b.name.toLowerCase()}|${b.month}|${b.day}`)),
     ];
   };
-  const lookahead = () => num(config.lookahead, 60);
-  const soon = () => upcoming(all(), now(), lookahead());
+  const lookahead = (c = config) => num(c.lookahead, 60);
+  const soon = (c = config) => upcoming(all(c), now(), lookahead(c));
 
   /** Events named "...birthday" or "...anniversary" on the calendars, once an hour. */
   const scan = async () => {
@@ -336,6 +296,10 @@ export function birthdaysPlugin(deps: PackDeps = {}): Plugin {
         };
       }
       return undefined;
+    },
+    preview(c, name) {
+      // The typed list plus what the calendars already gave (a scan waits for Save).
+      return name === 'card' ? birthdaysCard(soon(c), now(), all(c).length > 0) : undefined;
     },
     chip(name): PluginChipInput | null | undefined {
       if (name !== 'chip') return undefined;

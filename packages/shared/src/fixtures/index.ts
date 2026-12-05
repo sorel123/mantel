@@ -204,6 +204,7 @@ export function routeFixtures(now = new Date()): {
     plugins: { plugins: pluginManifests },
     pluginBlocks: { blocks: PluginBlocks.parse(pluginBlocks(now)['trash/card']) },
     pluginChip: { chip: PluginChip.parse(pluginChips(now)['timers/chip']) },
+    pluginPreview: { blocks: null },
     pluginAction: { ok: true, message: '5 min timer started.' },
     integrations: { integrations: integrationStatuses(now) },
     integrationPut: { integration: integrationStatuses(now)[2]! },

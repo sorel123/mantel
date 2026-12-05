@@ -9,14 +9,8 @@ import type { CalendarProvider, HomeProvider, ProviderContext } from '../../prov
 import { expandIcs } from '../../providers/real/calendar/ics.js';
 import type { RawEvent } from '../../providers/real/calendar/types.js';
 
-/** "a; b\nc" → ["a", "b", "c"]: setup fields take one entry per line or separated by semicolons. */
-export function entries(text: unknown): string[] {
-  if (typeof text !== 'string') return [];
-  return text
-    .split(/[;\n]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
+// The list parsers live in @mantel/shared (plugin-setup.ts) so Settings' row editors match them.
+export { cap, entries, parseClock } from '@mantel/shared';
 
 export const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 export const num = (v: unknown, fallback: number): number => {
@@ -57,19 +51,6 @@ export function clock(d: Date): string {
   return `${h}${m ? `:${String(m).padStart(2, '0')}` : ''} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
 }
 
-/** "7:30", "17:30", "7pm", "7:30 am" → minutes after midnight, or null. */
-export function parseClock(text: string): number | null {
-  const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)?$/i.exec(text.trim());
-  if (!m) return null;
-  let h = Number(m[1]);
-  const min = Number(m[2] ?? 0);
-  const ap = m[3]?.toLowerCase();
-  if (ap?.startsWith('p') && h < 12) h += 12;
-  if (ap?.startsWith('a') && h === 12) h = 0;
-  if (h > 23 || min > 59) return null;
-  return h * 60 + min;
-}
-
 /** The moment `minutes` after midnight on `day`. */
 export function at(day: Date, minutes: number): Date {
   const d = startOfDay(day);
@@ -78,7 +59,6 @@ export function at(day: Date, minutes: number): Date {
 }
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-export const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 /** "Jay, Mia and Leo". */
 export function joinAnd(items: string[]): string {

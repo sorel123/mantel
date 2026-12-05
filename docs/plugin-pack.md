@@ -16,6 +16,15 @@ their card to Today from **Settings, Plugins**. All of them work in mock mode wi
 | Question of the day         | A conversation starter from 371 bundled questions (344 kid-friendly), the same on every display all day                    | Optional: show it on Ambient at dinner                                                                                                                                                                      |
 | Sky                         | Sunrise, sunset, day length, moon phase, next full moon (with its name), solstice/equinox or meteor shower                 | Nothing: it uses the home location                                                                                                                                                                          |
 
+## Setting them up
+
+Birthdays, pet care, habits and the school day's weekly menu and no-school days are edited as
+rows in Settings, Plugins (a name, a month and day picker, a time box), and the card beside the
+form redraws as you type, marked "Not saved". The field still stores the plain text shown in the
+table above, so "Type it instead" takes a pasted list, and an entry the rows cannot read is kept
+and flagged in amber rather than dropped. The parsers and the row conversion live once in
+`packages/shared/src/plugin-setup.ts`.
+
 ## Notes
 
 - **Times are the server's local time**, like trash day: run the container with `TZ` set to the

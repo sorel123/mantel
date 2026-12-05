@@ -4,6 +4,8 @@
  * midnight. A job turns orange at its time and sends a banner once it is late.
  */
 import {
+  parsePets,
+  type PetTask,
   toIsoDate,
   type ConfigValue,
   type IntegrationConfig,
@@ -20,67 +22,22 @@ import {
   AlertOnce,
   at,
   bool,
-  cap,
   clock,
   enabled,
-  entries,
   every,
   joinAnd,
   num,
-  parseClock,
   plural,
   type PackDeps,
 } from '../pack/util.js';
 import type { Plugin, PluginStatusFields } from '../types.js';
 import { manifest } from './manifest.js';
 
-export interface PetTask {
-  /** `biscuit/dinner`. */
-  key: string;
-  pet: string;
-  label: string;
-  /** Minutes after midnight, or null for "any time today". */
-  minutes: number | null;
-}
+export { parsePets, type PetTask };
 
 export interface Mark {
   at: string;
   by: string | null;
-}
-
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-
-/** "Biscuit: breakfast 7:30, dinner 17:30, walk; Luna: meds 8pm" → tasks. */
-export function parsePets(text: unknown): PetTask[] {
-  const out: PetTask[] = [];
-  for (const entry of entries(text)) {
-    const colon = entry.indexOf(':');
-    if (colon < 1) continue;
-    const pet = entry.slice(0, colon).trim();
-    for (const part of entry.slice(colon + 1).split(',')) {
-      const words = part.trim().split(/\s+/).filter(Boolean);
-      if (!words.length) continue;
-      // The time is the last one or two words ("7:30", "7:30 pm", "8pm").
-      let minutes: number | null = null;
-      for (const n of [2, 1]) {
-        if (words.length > n) {
-          const m = parseClock(words.slice(-n).join(' '));
-          if (m !== null) {
-            minutes = m;
-            words.splice(-n);
-            break;
-          }
-        }
-      }
-      const label = cap(words.join(' '));
-      out.push({ key: `${slug(pet)}/${slug(label)}`, pet, label, minutes });
-    }
-  }
-  return out;
 }
 
 const ICONS: Array<[RegExp, string]> = [
@@ -102,7 +59,7 @@ export function petsPlugin(deps: PackDeps = {}): Plugin & { marks(): Record<stri
   const now = () => ctx?.now() ?? new Date();
   const kvKey = () => `plugin.pets.${toIsoDate(now())}`;
 
-  const tasks = () => parsePets(!config.pets && deps.mock ? MOCK_PETS : config.pets);
+  const tasks = (c = config) => parsePets(!c.pets && deps.mock ? MOCK_PETS : c.pets);
   const grace = () => num(config.grace, 60);
   const marks = (): Record<string, Mark> => (ctx ? (kvGet(ctx.db, kvKey()) ?? {}) : {});
   const save = (m: Record<string, Mark>) => ctx && kvSet(ctx.db, kvKey(), m);
@@ -130,8 +87,8 @@ export function petsPlugin(deps: PackDeps = {}): Plugin & { marks(): Record<stri
     return [{ name: 'done', label: 'Done', args: { task: t.key }, tone: 'primary' }];
   };
 
-  const card = (): PluginBlocksInput => {
-    const list = tasks();
+  const card = (c = config): PluginBlocksInput => {
+    const list = tasks(c);
     const m = marks();
     const pets = [...new Set(list.map((t) => t.pet))];
     const open = list.filter((t) => stateOf(t, m) !== 'done');
@@ -249,6 +206,9 @@ export function petsPlugin(deps: PackDeps = {}): Plugin & { marks(): Record<stri
         lastOkAt: null,
         lastError: null,
       };
+    },
+    preview(c, name) {
+      return name === 'card' ? card(c) : undefined;
     },
     blocks(name) {
       if (name === 'card') return card();

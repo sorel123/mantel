@@ -38,6 +38,11 @@ export interface Plugin extends PluginRuntime<ProviderContext> {
    * Null shows nothing (an Ambient line with nothing to say); undefined means no such name.
    */
   blocks?(name: string): Blocks | Promise<Blocks>;
+  /**
+   * The same blocks drawn from `config` instead of the saved values, without storing or
+   * announcing anything: Settings' live preview while someone types.
+   */
+  preview?(config: IntegrationConfig, name: string): Blocks | Promise<Blocks>;
   /** The dock chip, by name. Null hides it (or shows the manifest's `idle` chip). */
   chip?(name: string): Chip | Promise<Chip>;
   /** A button was pressed on a card, sheet or banner. Throw an HttpError for a bad request. */
