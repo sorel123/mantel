@@ -406,3 +406,56 @@
 .awake-choices .btn:last-child {
   grid-column: 1 / -1;
 }
+
+/* ---------- arrival ---------- */
+/* Cards rise into place one after another when a screen arrives from the dock (ScreenSwitcher
+   sets .screen-enter for 900 ms). Siblings stagger by 45 ms; nested cards follow their parent. */
+.screen-enter .card {
+  animation: card-rise 460ms var(--ease) backwards;
+}
+.screen-enter .card:nth-child(2) {
+  animation-delay: 45ms;
+}
+.screen-enter .card:nth-child(3) {
+  animation-delay: 90ms;
+}
+.screen-enter .card:nth-child(4) {
+  animation-delay: 135ms;
+}
+.screen-enter .card:nth-child(5) {
+  animation-delay: 180ms;
+}
+.screen-enter .card:nth-child(n + 6) {
+  animation-delay: 225ms;
+}
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* A calendar event, list item or month pill that appears while you watch fades in instead of
+   popping (a new event from the phone, the 5-minute refresh). */
+:root:not([data-motion='reduced']) .cal .ev,
+:root:not([data-motion='reduced']) .month .pill:not(.more),
+:root:not([data-motion='reduced']) .litem {
+  animation: item-in 380ms var(--ease) backwards;
+}
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-enter .card,
+  .cal .ev,
+  .month .pill,
+  .litem {
+    animation: none !important;
+  }
+}
