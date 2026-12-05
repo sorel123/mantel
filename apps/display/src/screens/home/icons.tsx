@@ -37,8 +37,8 @@ export function Icon({ name, className }: { name: IconName; className?: string }
 /** Pick a scene icon from its HA icon (`mdi:weather-night`) or its name. */
 export function sceneIcon(name: string, icon?: unknown): IconName {
   const hint = `${typeof icon === 'string' ? icon : ''} ${name}`.toLowerCase();
-  if (/night|moon|sleep|bed|evening/.test(hint)) return 'moon';
   if (/movie|tv|television|film|theater|theatre/.test(hint)) return 'tv';
+  if (/night|moon|sleep|bed|evening/.test(hint)) return 'moon';
   if (/sun|morning|wake|day|bright/.test(hint)) return 'sun';
   if (/cloud|focus|work|read|calm|relax/.test(hint)) return 'cloud';
   return 'spark';

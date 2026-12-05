@@ -121,7 +121,7 @@ export function homeState(now: Date): {
       attrs: { icon: 'sun' },
     },
     { id: 'scene.focus', kind: 'scene', name: 'Focus', state: 'scening', attrs: { icon: 'cloud' } },
-    { id: 'scene.movie', kind: 'scene', name: 'Movie', state: 'scening', attrs: { icon: 'moon' } },
+    { id: 'scene.movie', kind: 'scene', name: 'Movie', state: 'scening', attrs: { icon: 'tv' } },
     {
       id: 'scene.goodnight',
       kind: 'scene',
