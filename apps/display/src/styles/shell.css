@@ -147,6 +147,9 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   padding: 6px;
+  /* Never wider than the panel: on iPad, with people and several plugin chips, it used to spill
+     past both edges. The screen tabs give up their spare width first (below). */
+  max-width: calc(100% - 32px);
   box-shadow: var(--shadow);
   z-index: var(--z-dock);
   transition:
@@ -162,13 +165,18 @@
   justify-content: center;
   gap: 8px;
   height: 48px;
-  min-width: 112px;
-  padding: 0 18px;
+  flex: 0 1 112px;
+  min-width: max-content;
+  padding: 0 14px;
   border-radius: var(--radius-pill);
   font-weight: 600;
   font-size: 15px;
   color: var(--ink-2);
   transition: color var(--std) var(--ease);
+}
+/* Everything but the screen tabs keeps its size (plugin chips would otherwise ellipsize). */
+.dock > :not(.tab) {
+  flex-shrink: 0;
 }
 .dock .tab[aria-current='page'] {
   color: var(--accent);

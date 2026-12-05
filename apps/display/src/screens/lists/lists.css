@@ -234,7 +234,10 @@
   stroke-dashoffset: 0;
 }
 .litem .tx {
-  flex: 1;
+  /* Hugs its text so the done line stops at the last word, not at the avatar. */
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
   position: relative;
 }
 .litem .tx::after {
@@ -505,11 +508,19 @@
   flex-direction: column;
   gap: 8px;
   font-size: 15px;
+  /* Rows that don't fit wrap into a second column, which is clipped: the card shows whole rows
+     and keeps its bottom padding instead of cutting an item in half. */
+  flex: 1;
+  min-height: 0;
+  flex-wrap: wrap;
+  overflow: hidden;
+  column-gap: 40px;
 }
 .gpeek li {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
 }
 .gpeek li i {
   width: 18px;

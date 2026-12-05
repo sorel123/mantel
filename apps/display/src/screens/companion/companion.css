@@ -573,6 +573,18 @@ body.phone .toasts {
   gap: 10px;
   flex-wrap: wrap;
 }
+.mi-buttons .abtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+/* The Lists tab puts the camera button beside its title (.ahead.arow): keep that a row. */
+.addpage .ahead.arow {
+  flex-direction: row;
+  align-items: center;
+}
 .mi-cam {
   width: 22px;
   height: 22px;
